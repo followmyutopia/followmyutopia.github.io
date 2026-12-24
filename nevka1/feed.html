@@ -78,6 +78,10 @@ const getUserData = async (id) => {
     });
   };
   const updateFooter = () => {
+    if (state.loading && !state.posts.length) {
+      $("feed-footer").hidden = true;
+      return;
+    }
     $("feed-footer").hidden = false;
     $("feed-footer-text").textContent = state.loading ? "Загрузка..." : (state.ended ? "Вы посмотрели все записи" : "Прокрутите вниз для загрузки");
     if (!state.loading && !state.ended) $("feed-footer").hidden = true;
