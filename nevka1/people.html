@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta charset="utf-8">
+<title>Люди — Nevka</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<script>
+const API_URL = "https://nevka.selooslino.ru/api";
+const API_KEY = "qonxod-Kicmad-4puvhy";
+let token = localStorage.getItem("token");
+let loggedUser = localStorage.getItem("loggedUser");
+const logout = () => { localStorage.clear(); window.location.href = "index.html"; };
+const getUserData = async (id) => {
+  const formData = new FormData();
+  formData.append("id", id);
+  formData.append("token", token);
+  formData.append("api-key", API_KEY);
+  const response = await fetch(API_URL + "/getUserData.php", { method: "POST", body: formData });
+  return await response.json();
+};
+</script>
+</head>
+<body>
+<div id="header">Люди</div>
+<main id="content" class="people-content">
+<input id="people-search" class="people-search" type="search" maxlength="63" autocomplete="off" spellcheck="false" placeholder="Поиск людей..." aria-label="Поиск людей">
+<div id="people-loading" class="message">Загрузка...</div>
+<div id="people-list" class="people-list" hidden></div>
+</main>
+<div id="footer">
+<a href="feed.html" class="tab"><i class="fa fa-home"></i><span>Лента</span></a>
+<a href="people.html" class="tab active"><i class="fa fa-users"></i><span>Люди</span></a>
+<a href="messages.html" class="tab"><i class="fa fa-comments"></i><span>Сообщения</span></a>
+<a href="profile.html" class="tab"><i class="fa fa-user"></i><span>Профиль</span></a>
+</div>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const state = { people: [], query: "", timer: null, debounce: null, loading: false };
+ const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const getPeople = async (query, initial = false) => {
+   if (state.loading) return;
+   state.loading = true;
+   try {
+     const form = new FormData();
+     form.append("query", query);
+     form.append("api-key", API_KEY);
+     if (loggedUser === "1") form.append("safe", "true");
+     const response = await fetch(API_URL + "/getPeople.php", { method: "POST", body: form });
+     const json = await response.json();
+     if (json.result === "empty") state.people = [];
+     else if (json.result === "success" && Array.isArray(json.people)) {
+       const people = json.people.slice();
+       people.pop();
+       state.people = people;
+     } else throw new Error(json.error || "Не удалось загрузить список людей.");
+     render();
+   } catch (error) {
+     console.error("getPeople:", error);
+     if (initial || !$("people-list").children.length) $("people-list").innerHTML = '<div class="message error">' + esc(error.message || "Проблемы с соединением.") + '</div>';
+   } finally {
+     state.loading = false;
+     $("people-loading").hidden = true;
+     $("people-list").hidden = false;
+   }
+ };
+ const render = () => {
+   const people = state.people.filter(user => String(user.id) !== String(loggedUser));
+   if (!people.length) {
+     $("people-list").innerHTML = '<div class="people-empty">Никого не найдено</div>';
+     return;
+   }
+   $("people-list").innerHTML = people.map(user => {
+     const name = [user.firstname, user.lastname].filter(Boolean).join(" ");
+     const online = user.online === "online";
+     return '<div class="people-row" data-id="' + esc(user.id) + '" data-name="' + esc(name) + '">' +
+       '<img class="people-avatar" src="' + esc(user.avatar || "") + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+       '<span class="people-info"><span class="people-name">' + esc(name) + '</span>' +
+       '<span class="people-online ' + (online ? "is-online" : "") + '">' + (online ? "Онлайн" : "Был(а): " + esc(user.online || "неизвестно")) + '</span></span>' +
+       '<button type="button" class="people-message-button" aria-label="Написать сообщение"><i class="fa fa-envelope-o"></i></button></div>';
+   }).join("");
+   $("people-list").querySelectorAll(".people-row").forEach(row => {
+     row.addEventListener("click", event => {
+       if (event.target.closest(".people-message-button")) {
+         location.href = "chat.html?id=" + encodeURIComponent(row.dataset.id) + "&name=" + encodeURIComponent(row.dataset.name);
+       } else {
+         location.href = "person.html?id=" + encodeURIComponent(row.dataset.id) + "&name=" + encodeURIComponent(row.dataset.name);
+       }
+     });
+   });
+ };
+ $("people-search").addEventListener("input", event => {
+   state.query = event.target.value;
+   clearTimeout(state.debounce);
+   state.debounce = setTimeout(() => getPeople(state.query), 300);
+ });
+ if (!token) { location.href = "index.html"; return; }
+ getPeople("", true);
+ state.timer = setInterval(() => getPeople(state.query), 10000);
+ window.addEventListener("beforeunload", () => { clearInterval(state.timer); clearTimeout(state.debounce); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta charset="utf-8">
+<title>Написать пост — Nevka</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<script>
+const API_URL = "https://nevka.selooslino.ru/api";
+const API_KEY = "qonxod-Kicmad-4puvhy";
+let token = localStorage.getItem("token");
+let loggedUser = localStorage.getItem("loggedUser");
+const logout = () => { localStorage.clear(); window.location.href = "index.html"; };
+const getUserData = async (id) => {
+  const formData = new FormData();
+  formData.append("id", id);
+  formData.append("token", token);
+  formData.append("api-key", API_KEY);
+  const response = await fetch(API_URL + "/getUserData.php", { method: "POST", body: formData });
+  return await response.json();
+};
+</script>
+</head>
+<body>
+<div id="header"><button class="messages-back" id="back-button" type="button" aria-label="Назад"><i class="fa fa-chevron-left"></i></button>Написать пост</div>
+<main id="content" class="create-wall-content">
+  <label class="create-wall-label" for="post-input">Пост:</label>
+  <textarea id="post-input" maxlength="1023" rows="6" placeholder="Что нового?"></textarea>
+  <div class="post-attachment-row">
+    <label for="post-image-input" class="attach-button"><i class="fa fa-picture-o"></i> Добавить изображение</label>
+    <input id="post-image-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
+    <span id="post-image-name" class="attachment-name">Можно добавить изображение</span>
+  </div>
+  <div id="post-image-preview-wrap" class="post-image-preview-wrap" hidden>
+    <img id="post-image-preview" alt="Предпросмотр изображения">
+    <button id="remove-post-image" type="button" class="secondary-button">Убрать изображение</button>
+  </div>
+  <p id="post-error" class="dialog-error" role="alert"></p>
+  <button id="publish-post" class="wide-action-button create-wall-submit" type="button">Опубликовать</button>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let image = "", sending = false;
+  const clearImage = () => {
+    image = "";
+    $("post-image-input").value = "";
+    $("post-image-name").textContent = "Можно добавить изображение";
+    $("post-image-preview-wrap").hidden = true;
+    $("post-image-preview").removeAttribute("src");
+  };
+  $("back-button").addEventListener("click", () => history.back());
+  $("post-image-input").addEventListener("change", event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png"].includes(file.type) || !/\.(jpe?g|png)$/i.test(file.name)) {
+      $("post-error").textContent = "Поддерживаются только JPG, JPEG и PNG.";
+      clearImage();
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      image = String(reader.result || "");
+      $("post-image-name").textContent = "Выбран файл: " + file.name;
+      $("post-image-preview").src = image;
+      $("post-image-preview-wrap").hidden = false;
+      $("post-error").textContent = "";
+    };
+    reader.onerror = () => { $("post-error").textContent = "Не удалось прочитать изображение."; clearImage(); };
+    reader.readAsDataURL(file);
+  });
+  $("remove-post-image").addEventListener("click", clearImage);
+  $("publish-post").addEventListener("click", async () => {
+    const text = $("post-input").value.trim();
+    if (sending) return;
+    if (!text && !image) { $("post-error").textContent = "Пост не может быть пустым."; return; }
+    if (!token) { location.href = "index.html"; return; }
+    sending = true;
+    $("publish-post").disabled = true;
+    $("publish-post").textContent = "Публикация...";
+    $("post-error").textContent = "";
+    try {
+      const form = new FormData();
+      form.append("token", token);
+      form.append("text", text);
+      form.append("image", image);
+      form.append("api-key", API_KEY);
+      const response = await fetch(API_URL + "/postWall.php", { method: "POST", body: form });
+      const json = await response.json();
+      if (json.result === "failure") {
+        if (json.error === "wrong_token") {
+          localStorage.removeItem("token"); localStorage.removeItem("loggedUser"); location.href = "index.html"; return;
+        }
+        throw new Error(json.error || "Не удалось опубликовать запись.");
+      }
+      if (json.result !== "success") throw new Error("Не удалось опубликовать запись.");
+      location.href = "feed.html";
+    } catch (error) {
+      console.error("postWall:", error);
+      $("post-error").textContent = error.message || "Проблемы с интернетом.";
+    } finally {
+      sending = false;
+      $("publish-post").disabled = false;
+      $("publish-post").textContent = "Опубликовать";
+    }
+  });
+  if (!token) location.href = "index.html";
+})();
+</script>
+</body>
+</html>

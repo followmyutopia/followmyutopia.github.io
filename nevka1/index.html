@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="utf-8">
+<meta name="theme-color" content="#031b27">
+<title>Вход — Невка</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<script>
+const API_URL = "https://nevka.selooslino.ru/api";
+const API_KEY = "qonxod-Kicmad-4puvhy";
+let token = localStorage.getItem("token");
+let loggedUser = localStorage.getItem("loggedUser");
+const logout = () => { localStorage.clear(); window.location.href = "index.html"; };
+const getUserData = async (id) => {
+  const formData = new FormData();
+  formData.append("id", id);
+  formData.append("token", token);
+  formData.append("api-key", API_KEY);
+  const response = await fetch(API_URL + "/getUserData.php", { method: "POST", body: formData });
+  return await response.json();
+};
+</script>
+</head>
+<body class="login-page">
+<main class="login-shell">
+  <section class="login-card" aria-labelledby="login-title">
+    <img class="login-logo" src="../assets/icns/splash-icon-light.png" alt="Логотип Невки">
+    <h1 id="login-title">С возвращением</h1>
+    <p class="login-subtitle">Войдите, чтобы продолжить общение</p>
+    <form id="login-form">
+      <label class="login-label" for="logininput">Электронная почта</label>
+      <div class="login-field"><i class="fa fa-envelope-o" aria-hidden="true"></i><input type="email" id="logininput" autocomplete="username" placeholder="name@example.com" required></div>
+      <label class="login-label" for="passwordinput">Пароль</label>
+      <div class="login-field"><i class="fa fa-lock" aria-hidden="true"></i><input type="password" id="passwordinput" autocomplete="current-password" placeholder="Ваш пароль" required></div>
+      <p id="errortext" class="login-error" role="alert" aria-live="polite"></p>
+      <button class="login-submit" id="login-submit" type="submit">Войти <i class="fa fa-arrow-right" aria-hidden="true"></i></button>
+    </form>
+    <p class="login-register">Ещё нет аккаунта? <a href="agreement.html">Зарегистрироваться</a></p>
+  </section>
+  <p class="login-footnote">Невка 1 · Село Ослино</p>
+  <p class="login-footnote">Невка 2 доступна по адресу nevka2.ru</p>
+</main>
+<script>
+if (token) window.location.href = "profile.html";
+const form = document.getElementById("login-form");
+const errorText = document.getElementById("errortext");
+const submitButton = document.getElementById("login-submit");
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const email = document.getElementById("logininput").value.trim();
+  const password = document.getElementById("passwordinput").value;
+  if (!email || !document.getElementById("logininput").checkValidity()) {
+    errorText.textContent = "Введите корректный адрес электронной почты.";
+    return;
+  }
+  if (!password) {
+    errorText.textContent = "Введите пароль.";
+    return;
+  }
+  errorText.textContent = "";
+  submitButton.disabled = true;
+  submitButton.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Входим…';
+  try {
+    const formData = new FormData();
+    formData.append("login", email);
+    formData.append("password", password);
+    formData.append("api-key", API_KEY);
+    const response = await fetch(API_URL + "/login.php", { method: "POST", body: formData });
+    const json = await response.json();
+    if (json.result === "failure") {
+      errorText.textContent = json.error || "Не удалось войти. Проверьте данные.";
+    } else if (json.result === "success") {
+      localStorage.setItem("token", json.token);
+      localStorage.setItem("loggedUser", json.userId);
+      window.location.href = "profile.html";
+      return;
+    } else {
+      errorText.textContent = "Неожиданный ответ сервера. Попробуйте ещё раз.";
+    }
+  } catch (error) {
+    errorText.textContent = "Проблемы с интернетом. Попробуйте ещё раз.";
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerHTML = 'Войти <i class="fa fa-arrow-right" aria-hidden="true"></i>';
+  }
+});
+</script>
+</body>
+</html>

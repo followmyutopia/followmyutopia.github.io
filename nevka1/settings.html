@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><meta charset="utf-8">
+<title>Настройки — Nevka Lite</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<script>
+const API_URL = "https://nevka.selooslino.ru/api";
+const API_KEY = "qonxod-Kicmad-4puvhy";
+let token = localStorage.getItem("token");
+let loggedUser = localStorage.getItem("loggedUser");
+const logout = () => { localStorage.clear(); window.location.href = "index.html"; };
+const getUserData = async (id) => {
+  const formData = new FormData();
+  formData.append("id", id);
+  formData.append("token", token);
+  formData.append("api-key", API_KEY);
+  const response = await fetch(API_URL + "/getUserData.php", { method: "POST", body: formData });
+  return await response.json();
+};
+</script>
+</head>
+<body>
+<header id="header"><button class="messages-back" type="button" onclick="location.href='profile.html'" aria-label="Назад"><i class="fa fa-chevron-left"></i></button><span>Настройки</span></header>
+<main id="content" class="settings-content">
+<section class="settings-section"><h2>Личные данные</h2>
+<label class="settings-label" for="settings-firstname">Имя</label><input id="settings-firstname" class="settings-input" type="text" maxlength="63">
+<label class="settings-label" for="settings-lastname">Фамилия</label><input id="settings-lastname" class="settings-input" type="text" maxlength="63">
+<label class="settings-label" for="settings-city">Город</label><input id="settings-city" class="settings-input" type="text" maxlength="63">
+<label class="settings-label" for="settings-bio">Информация</label><textarea id="settings-bio" class="settings-input settings-textarea" maxlength="255" rows="4"></textarea>
+<button id="save-info" class="wide-action-button settings-action" type="button">Сохранить данные</button><p id="info-status" class="settings-status" role="status"></p></section>
+<section class="settings-section"><h2>Аватар</h2><div class="avatar-comparison">
+<div><span>Сейчас</span><img id="current-avatar" alt="Текущий аватар"></div>
+<div><span>Новый</span><img id="new-avatar-preview" alt="Предпросмотр аватара" hidden><span id="no-new-avatar">Не выбран</span></div></div>
+<label for="avatar-file" class="wide-action-button settings-action">Выбрать изображение</label><input id="avatar-file" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
+<button id="save-avatar" class="wide-action-button settings-action" type="button" disabled>Установить аватар</button><p id="avatar-status" class="settings-status" role="status"></p></section>
+<section class="settings-section"><h2>Безопасность</h2><div class="settings-info-row"><span>Шифрование сообщений</span><span class="settings-fixed"><i class="fa fa-lock"></i> NE5 включено</span></div>
+<p class="settings-note">Шифрование сообщений NE5 включено по умолчанию и не может быть отключено.</p><h3>Смена пароля</h3>
+<label class="settings-label" for="old-password">Старый пароль</label><input id="old-password" class="settings-input" type="password" maxlength="63" autocomplete="current-password">
+<label class="settings-label" for="new-password">Новый пароль</label><input id="new-password" class="settings-input" type="password" maxlength="63" autocomplete="new-password">
+<label class="settings-label" for="confirm-password">Повторите новый пароль</label><input id="confirm-password" class="settings-input" type="password" maxlength="63" autocomplete="new-password">
+<button id="change-password" class="wide-action-button settings-action" type="button">Сменить пароль</button><p id="password-status" class="settings-status" role="status"></p></section>
+<section class="settings-section settings-bottom"><button id="logout-button" class="wide-action-button settings-logout" type="button">Выйти из аккаунта</button><p class="settings-version">Невка 1.9<br>Авикус Делакруа</p></section>
+</main>
+<script>
+(() => {
+ const $=id=>document.getElementById(id); let selectedAvatar="";
+ const post=async(endpoint,fields)=>{const form=new FormData();Object.entries(fields).forEach(([k,v])=>form.append(k,v??""));form.append("api-key",API_KEY);const response=await fetch(API_URL+"/"+endpoint,{method:"POST",body:form});return response.json();};
+ const auth=json=>{if(json?.error==="wrong_token"){localStorage.removeItem("token");localStorage.removeItem("loggedUser");location.href="index.html";return true;}return false;};
+ const load=async()=>{if(!token||!loggedUser){location.href="index.html";return;}try{const data=await getUserData(loggedUser);if(data.result!=="success"){auth(data);throw new Error(data.error||"Не удалось загрузить настройки.");}
+ $("settings-firstname").value=data.firstname||"";$("settings-lastname").value=data.lastname||"";$("settings-city").value=data.city||"";$("settings-bio").value=data.bio||"";$("current-avatar").src=data.avatar||"";
+ }catch(e){$("info-status").textContent=e.message||"Проблемы с соединением.";}};
+ $("save-info").addEventListener("click",async()=>{const b=$("save-info");b.disabled=true;$("info-status").textContent="Сохранение...";const firstname=$("settings-firstname").value.trim(),lastname=$("settings-lastname").value.trim();if(!firstname||!lastname){$("info-status").textContent="Имя и фамилия не могут быть пустыми.";b.disabled=false;return;}try{const r=await post("setUserData.php",{token,firstname,lastname,city:$("settings-city").value.trim(),bio:$("settings-bio").value.trim()});if(auth(r))return;$("info-status").textContent=r.result==="success"?"Успешно обновлено!":(r.error||"Не удалось сохранить данные.");}catch(e){$("info-status").textContent="Проблемы с соединением.";}finally{b.disabled=false;}});
+ $("avatar-file").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;if(!["image/jpeg","image/png"].includes(file.type)||!/\.(jpe?g|png)$/i.test(file.name)){$("avatar-status").textContent="Поддерживаются только JPG, JPEG и PNG.";$("avatar-file").value="";return;}const reader=new FileReader();reader.onload=()=>{selectedAvatar=String(reader.result||"");$("new-avatar-preview").src=selectedAvatar;$("new-avatar-preview").hidden=false;$("no-new-avatar").hidden=true;$("save-avatar").disabled=false;$("avatar-status").textContent=file.name;};reader.onerror=()=>{$("avatar-status").textContent="Не удалось прочитать изображение.";};reader.readAsDataURL(file);});
+ $("save-avatar").addEventListener("click",async()=>{if(!selectedAvatar)return;const b=$("save-avatar");b.disabled=true;$("avatar-status").textContent="Загрузка...";try{const r=await post("setAvatar.php",{token,avatar:selectedAvatar});if(auth(r))return;if(r.result==="success"){$("avatar-status").textContent="Аватар успешно обновлён.";$("current-avatar").src=selectedAvatar;selectedAvatar="";$("avatar-file").value="";$("new-avatar-preview").hidden=true;$("no-new-avatar").hidden=false;}else $("avatar-status").textContent=r.error||"Не удалось установить аватар.";}catch(e){$("avatar-status").textContent="Проблемы с соединением.";}finally{b.disabled=!selectedAvatar;}});
+ $("change-password").addEventListener("click",async()=>{const old_password=$("old-password").value.trim(),new_password=$("new-password").value.trim(),confirm=$("confirm-password").value.trim();if(!old_password||!new_password){$("password-status").textContent="Пароль не может быть пустым.";return;}if(new_password!==confirm){$("password-status").textContent="Пароли не совпадают.";return;}const b=$("change-password");b.disabled=true;$("password-status").textContent="Обновление...";try{const r=await post("changePassword.php",{token,id:loggedUser,old_password,new_password});if(auth(r))return;if(r.result==="success"&&r.newToken){token=r.newToken;localStorage.setItem("token",token);$("password-status").textContent="Пароль обновлён!";}else $("password-status").textContent=r.error||"Не удалось сменить пароль.";$("old-password").value="";$("new-password").value="";$("confirm-password").value="";}catch(e){$("password-status").textContent="Проблемы с соединением.";}finally{b.disabled=false;}});
+ $("logout-button").addEventListener("click",logout);load();
+})();
+</script></body></html>

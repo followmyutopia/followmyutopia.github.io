@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta charset="utf-8">
+<title>Лента — Nevka</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<script>
+const API_URL = "https://nevka.selooslino.ru/api";
+const API_KEY = "qonxod-Kicmad-4puvhy";
+let token = localStorage.getItem("token");
+let loggedUser = localStorage.getItem("loggedUser");
+const logout = () => { localStorage.clear(); window.location.href = "index.html"; };
+const getUserData = async (id) => {
+  const formData = new FormData();
+  formData.append("id", id);
+  formData.append("token", token);
+  formData.append("api-key", API_KEY);
+  const response = await fetch(API_URL + "/getUserData.php", { method: "POST", body: formData });
+  return await response.json();
+};
+</script>
+</head>
+<body>
+<div id="header">Лента</div>
+<main id="content" class="feed-content">
+  <button id="create-post" class="wide-action-button feed-create-button" type="button">Написать пост</button>
+  <div id="feed-loading" class="message">Загрузка ленты...</div>
+  <div id="feed-empty" class="message" hidden>Записей пока нет.</div>
+  <div id="feed-list" class="feed-list"></div>
+  <div id="feed-footer" class="feed-footer" hidden><span id="feed-footer-text"></span></div>
+</main>
+<div id="footer">
+<a href="feed.html" class="tab active"><i class="fa fa-home"></i><span>Лента</span></a>
+<a href="people.html" class="tab"><i class="fa fa-users"></i><span>Люди</span></a>
+<a href="messages.html" class="tab"><i class="fa fa-comments"></i><span>Сообщения</span></a>
+<a href="profile.html" class="tab"><i class="fa fa-user"></i><span>Профиль</span></a>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const state = { posts: [], page: 1, loading: false, refreshing: false, ended: false, timer: null };
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const request = async (endpoint, fields) => {
+    const form = new FormData();
+    Object.entries(fields).forEach(([key, value]) => form.append(key, value ?? ""));
+    form.append("api-key", API_KEY);
+    const response = await fetch(API_URL + "/" + endpoint, { method: "POST", body: form });
+    return response.json();
+  };
+  const parseLikes = value => {
+    try {
+      const likes = typeof value === "string" ? JSON.parse(value) : value;
+      return Array.isArray(likes) ? likes : [];
+    } catch (_) { return []; }
+  };
+  const render = () => {
+    $("feed-list").innerHTML = state.posts.map(post => {
+      const likes = parseLikes(post.likes);
+      const liked = likes.map(String).includes(String(loggedUser));
+      const authorName = post.authorName || "Пользователь";
+      const authorHref = "person.html?id=" + encodeURIComponent(post.author || "") + "&name=" + encodeURIComponent(authorName);
+      return '<article class="feed-post wall-post">' +
+        '<a class="feed-author post-author" href="' + authorHref + '">' +
+          '<img class="post-avatar" src="' + esc(post.authorAvatar || "") + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+          '<span class="feed-author-info"><span class="post-author-name">' + esc(authorName) + '</span><span class="post-time">' + esc(post.formattedTime || "") + '</span></span>' +
+        '</a>' +
+        (post.text ? '<div class="post-text">' + esc(post.text) + '</div>' : '') +
+        (post.image ? '<img class="post-image feed-post-image" src="' + esc(post.image) + '" alt="Изображение записи" loading="lazy">' : '') +
+        '<div class="post-footer"><button class="like-button feed-like-button ' + (liked ? "liked" : "") + '" type="button" data-post-id="' + esc(post.id) + '" aria-label="Нравится">' +
+          '<i class="fa fa-heart"></i>' + (likes.length ? ' <span>' + likes.length + '</span>' : '') +
+        '</button></div></article>';
+    }).join("");
+    $("feed-empty").hidden = state.posts.length !== 0;
+    $("feed-list").querySelectorAll(".feed-like-button").forEach(button => {
+      button.addEventListener("click", () => likePost(button.dataset.postId));
+    });
+  };
+  const updateFooter = () => {
+    $("feed-footer").hidden = false;
+    $("feed-footer-text").textContent = state.loading ? "Загрузка..." : (state.ended ? "Вы посмотрели все записи" : "Прокрутите вниз для загрузки");
+    if (!state.loading && !state.ended) $("feed-footer").hidden = true;
+  };
+  const loadPage = async (page, append) => {
+    if (state.loading) return;
+    state.loading = true;
+    if (page === 1 && !append && !state.posts.length) $("feed-loading").hidden = false;
+    updateFooter();
+    try {
+      const json = await request("getFeed.php", { page: String(page) });
+      if (json.result === "failure") throw new Error(json.error || "Не удалось загрузить ленту.");
+      let incoming = [];
+      if (json.result === "success" && Array.isArray(json.feed)) {
+        incoming = json.feed.slice();
+        incoming.pop();
+      } else if (json.result !== "empty") {
+        throw new Error("Не удалось загрузить ленту.");
+      }
+      if (append) {
+        const seen = new Set(state.posts.map(post => String(post.id)));
+        state.posts = state.posts.concat(incoming.filter(post => !seen.has(String(post.id))));
+      } else {
+        state.posts = incoming;
+      }
+      if (incoming.length === 0) state.ended = true;
+      render();
+      $("feed-loading").hidden = true;
+    } catch (error) {
+      console.error("getFeed:", error);
+      $("feed-loading").textContent = error.message || "Проблемы с соединением.";
+      $("feed-loading").hidden = state.posts.length > 0;
+    } finally {
+      state.loading = false;
+      updateFooter();
+    }
+  };
+  const refreshFeed = async () => {
+    if (state.loading || document.visibilityState !== "visible") return;
+    state.page = 1;
+    state.ended = false;
+    await loadPage(1, false);
+  };
+  const likePost = async postId => {
+    try {
+      const json = await request("likePost.php", { token, postId });
+      if (json.result === "failure") {
+        if (json.error === "wrong_token") {
+          localStorage.removeItem("token");
+          localStorage.removeItem("loggedUser");
+          location.href = "index.html";
+          return;
+        }
+        throw new Error(json.error || "Не удалось поставить отметку.");
+      }
+      if (json.result === "success") {
+        state.posts = state.posts.map(post => {
+          if (String(post.id) !== String(postId)) return post;
+          const likes = parseLikes(post.likes);
+          const current = String(loggedUser);
+          const index = likes.map(String).indexOf(current);
+          if (index >= 0) likes.splice(index, 1);
+          else likes.push(parseInt(current, 10));
+          return { ...post, likes: JSON.stringify(likes) };
+        });
+        render();
+      }
+    } catch (error) {
+      console.error("likePost:", error);
+      alert(error.message || "Проблемы с соединением.");
+    }
+  };
+  const loadNextPage = () => {
+    if (state.loading || state.ended || !state.posts.length) return;
+    state.page += 1;
+    loadPage(state.page, true);
+  };
+  $("create-post").addEventListener("click", () => location.href = "create-wall.html");
+  window.addEventListener("scroll", () => {
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 450) loadNextPage();
+  }, { passive: true });
+  if (!token) { location.href = "index.html"; return; }
+  loadPage(1, false);
+  state.timer = window.setInterval(refreshFeed, 10000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshFeed(); });
+  window.addEventListener("beforeunload", () => window.clearInterval(state.timer));
+})();
+</script>
+</body>
+</html>

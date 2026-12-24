@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><meta charset="utf-8"><title>Сообщения — Nevka</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css"><script>
+const API_URL = "https://nevka.selooslino.ru/api";
+const API_KEY = "qonxod-Kicmad-4puvhy";
+let token = localStorage.getItem("token");
+let loggedUser = localStorage.getItem("loggedUser");
+const logout = () => { localStorage.clear(); window.location.href = "index.html"; };
+const getUserData = async (id) => {
+  const formData = new FormData();
+  formData.append("id", id);
+  formData.append("token", token);
+  formData.append("api-key", API_KEY);
+  const response = await fetch(API_URL + "/getUserData.php", { method: "POST", body: formData });
+  return await response.json();
+};
+</script></head>
+<body><div id="header">Сообщения</div><main id="content" class="messages-content"><div id="messages-loading" class="message">Загрузка...</div><div id="chats-list" class="chats-list" hidden></div></main>
+<div id="footer"><a href="feed.html" class="tab"><i class="fa fa-home"></i><span>Лента</span></a><a href="people.html" class="tab"><i class="fa fa-users"></i><span>Люди</span></a><a href="messages.html" class="tab active"><i class="fa fa-comments"></i><span>Сообщения</span></a><a href="profile.html" class="tab"><i class="fa fa-user"></i><span>Профиль</span></a></div>
+<script>(()=>{const byId=id=>document.getElementById(id);const CHAT_KEY = "fugnip-daspYq-9bejca";
+    const V_SEG = [[0x20, 0xd7ff], [0xe000, 0x10ffff]];
+    const V_LEN = 0x10f7e0;
+    const fPtr = (cp) => cp >= V_SEG[0][0] && cp <= V_SEG[0][1] ? cp - V_SEG[0][0] : cp >= V_SEG[1][0] && cp <= V_SEG[1][1] ? V_SEG[0][1] - V_SEG[0][0] + 1 + (cp - 0xe000) : fPtr(0xfffd);
+    const fRaw = (idx) => idx <= V_SEG[0][1] - V_SEG[0][0] ? 0x20 + idx : 0xe000 + (idx - ((V_SEG[0][1] - V_SEG[0][0]) + 1));
+    const transformPointer = (key) => Array.from(key).reduce((h, c) => (Math.imul(h, 0x1f) + c.charCodeAt(0)) >>> 0, 0);
+    const encode = (value, key) => { const sig = transformPointer(key); return Array.from(value).map((char, i) => String.fromCodePoint(fRaw((fPtr(char.codePointAt(0)) + sig + i * 0x25) % V_LEN))).join(""); };
+    const decode = (value, key) => { const sig = transformPointer(key); return Array.from(value).map((char, i) => { const delta = (fPtr(char.codePointAt(0)) - (sig + i * 0x25)) % V_LEN; return String.fromCodePoint(fRaw(((delta % V_LEN) + V_LEN) % V_LEN)); }).join(""); };
+    const chatKey = (id) => CHAT_KEY + (String(loggedUser) <= String(id) ? "-chat-" + loggedUser + "-" + id : "-chat-" + id + "-" + loggedUser);
+    const decodeNE5 = (value, id) => /^NE5\[/.test(value) && value.endsWith("]") ? decode(value.slice(4, -1), chatKey(id)) : value;
+    
+const state={chats:[],chatsSnapshot:"",chatsLoading:false};const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+
+    const request = async (endpoint, fields) => {
+        const form = new FormData();
+        Object.entries(fields).forEach(([key, value]) => form.append(key, value ?? ""));
+        form.append("api-key", API_KEY);
+        const response = await fetch(API_URL + "/" + endpoint, { method: "POST", body: form });
+        return response.json();
+    };
+
+    const handleFailure = (json) => {
+        if (json && json.error === "wrong_token") {
+            localStorage.removeItem("token");
+            localStorage.removeItem("loggedUser");
+            window.location.href = "index.html";
+        }
+    };
+
+const normalizeChats = (json) => {
+        if (json.result === "empty") return [];
+        if (json.result !== "success" || !Array.isArray(json.chats)) {
+            handleFailure(json);
+            throw new Error(json.error || "Не удалось загрузить чаты.");
+        }
+        const chats = json.chats.slice();
+        chats.pop();
+        return chats.map((chat) => {
+            let lastText = decodeNE5(chat.lastText || "", chat.id);
+            if (/^NE[1-8]\[/.test(lastText) && lastText.endsWith("]")) {
+                lastText = /^NE5\[/.test(lastText) ? "Зашифрованное сообщение" :
+                    (/^NE[678]\[/.test(lastText) ? "Обновите приложение" : "Устаревшее шифрование");
+            }
+            return { ...chat, lastText };
+        });
+    };
+
+const renderChats = () => {
+        const list = byId("chats-list");
+        if (!state.chats.length) {
+            list.innerHTML = '<div class="message">Чатов нет. Перейдите в раздел «Люди» для выбора собеседника.</div>';
+            return;
+        }
+        list.innerHTML = state.chats.map((chat) => {
+            const name = [chat.firstname, chat.lastname].filter(Boolean).join(" ");
+            const online = chat.online === "online";
+            const lastText = chat.lastText || "(изображение)";
+            const prefix = chat.lastTextAuthor == loggedUser ? "Вы: " : "";
+            const unread = chat.isUnread === "1";
+            return '<button class="chat-row" type="button" data-chat-id="' + escapeHtml(chat.id) + '" data-chat-name="' + escapeHtml(name) + '">' +
+                '<img class="chat-avatar" src="' + escapeHtml(chat.avatar || "") + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+                '<span class="chat-main"><span class="chat-heading"><strong>' + escapeHtml(name) + '</strong>' +
+                '<span class="chat-online ' + (online ? "is-online" : "") + '">' + escapeHtml(chat.online || "") + '</span></span>' +
+                '<span class="chat-last"><span>' + escapeHtml(prefix + lastText) + '</span>' +
+                (unread ? '<i class="fa fa-circle unread-dot ' + (chat.lastTextAuthor == loggedUser ? "sent-unread" : "") + '"></i>' : '') +
+                '</span></span></button>';
+        }).join("");
+        list.querySelectorAll(".chat-row").forEach((row) => row.addEventListener("click", () => {
+            window.location.href = "chat.html?id=" + encodeURIComponent(row.dataset.chatId) + "&name=" + encodeURIComponent(row.dataset.chatName);
+        }));
+    };
+
+const loadChats = async (initial = false) => {
+        if (state.chatsLoading) return;
+        state.chatsLoading = true;
+        try {
+            const fields = { token };
+            if (loggedUser === "1") fields.safe = "true";
+            const json = await request("getChats.php", fields);
+            const chats = normalizeChats(json);
+            const snapshot = JSON.stringify(chats);
+            if (snapshot !== state.chatsSnapshot) {
+                state.chats = chats;
+                state.chatsSnapshot = snapshot;
+                renderChats();
+            }
+        } catch (error) {
+            console.error("getChats:", error);
+            if (initial && !state.chats.length) byId("chats-list").innerHTML =
+                '<div class="message error">' + escapeHtml(error.message || "Проблемы с соединением.") + '</div>';
+        } finally {
+            state.chatsLoading = false;
+            byId("messages-loading").hidden = true;
+            byId("chats-list").hidden = false;
+        }
+    };
+
+if(!token){location.href="index.html";return;}loadChats(true);const timer=setInterval(()=>loadChats(false),5000);window.addEventListener("beforeunload",()=>clearInterval(timer));})();</script></body></html>

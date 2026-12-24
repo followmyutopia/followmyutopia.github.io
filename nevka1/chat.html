@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"><meta charset="utf-8"><title>Чат — Nevka</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css"><script>
+const API_URL = "https://nevka.selooslino.ru/api";
+const API_KEY = "qonxod-Kicmad-4puvhy";
+let token = localStorage.getItem("token");
+let loggedUser = localStorage.getItem("loggedUser");
+const logout = () => { localStorage.clear(); window.location.href = "index.html"; };
+const getUserData = async (id) => {
+  const formData = new FormData();
+  formData.append("id", id);
+  formData.append("token", token);
+  formData.append("api-key", API_KEY);
+  const response = await fetch(API_URL + "/getUserData.php", { method: "POST", body: formData });
+  return await response.json();
+};
+</script></head>
+<body class="chat-open"><div id="header"><button id="back-to-chats" class="messages-back" type="button" aria-label="К списку чатов"><i class="fa fa-chevron-left"></i></button><span id="messages-title">Чат</span></div>
+<main id="content" class="messages-content"><section id="conversation" class="conversation"><div id="conversation-loading" class="message">Загрузка сообщений...</div><div id="messages-list" class="messages-list" hidden></div>
+<div class="composer-dock"><div id="reply-preview" class="reply-preview" hidden><i class="fa fa-reply"></i><span id="reply-preview-text"></span><button id="cancel-reply" type="button" aria-label="Отменить ответ"><i class="fa fa-times"></i></button></div>
+<div id="composer-status" class="composer-status" role="status"></div><div id="image-preview-wrap" class="message-image-preview" hidden><img id="message-image-preview" alt="Выбранное изображение"><button id="remove-message-image" type="button" class="secondary-button">Убрать изображение</button></div>
+<form id="message-form" class="message-composer"><label for="message-image" class="composer-icon" title="Прикрепить JPG или PNG"><i class="fa fa-picture-o"></i></label><input id="message-image" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden><input id="message-input" class="message-text-input" type="text" maxlength="1023" placeholder="Сообщение..." aria-label="Сообщение" autocomplete="off"><button type="submit" class="composer-send" aria-label="Отправить"><i class="fa fa-paper-plane-o"></i></button></form></div></section></main>
+<script>(()=>{const byId=id=>document.getElementById(id);const CHAT_KEY = "fugnip-daspYq-9bejca";
+    const V_SEG = [[0x20, 0xd7ff], [0xe000, 0x10ffff]];
+    const V_LEN = 0x10f7e0;
+    const fPtr = (cp) => cp >= V_SEG[0][0] && cp <= V_SEG[0][1] ? cp - V_SEG[0][0] : cp >= V_SEG[1][0] && cp <= V_SEG[1][1] ? V_SEG[0][1] - V_SEG[0][0] + 1 + (cp - 0xe000) : fPtr(0xfffd);
+    const fRaw = (idx) => idx <= V_SEG[0][1] - V_SEG[0][0] ? 0x20 + idx : 0xe000 + (idx - ((V_SEG[0][1] - V_SEG[0][0]) + 1));
+    const transformPointer = (key) => Array.from(key).reduce((h, c) => (Math.imul(h, 0x1f) + c.charCodeAt(0)) >>> 0, 0);
+    const encode = (value, key) => { const sig = transformPointer(key); return Array.from(value).map((char, i) => String.fromCodePoint(fRaw((fPtr(char.codePointAt(0)) + sig + i * 0x25) % V_LEN))).join(""); };
+    const decode = (value, key) => { const sig = transformPointer(key); return Array.from(value).map((char, i) => { const delta = (fPtr(char.codePointAt(0)) - (sig + i * 0x25)) % V_LEN; return String.fromCodePoint(fRaw(((delta % V_LEN) + V_LEN) % V_LEN)); }).join(""); };
+    const chatKey = (id) => CHAT_KEY + (String(loggedUser) <= String(id) ? "-chat-" + loggedUser + "-" + id : "-chat-" + id + "-" + loggedUser);
+    const decodeNE5 = (value, id) => /^NE5\[/.test(value) && value.endsWith("]") ? decode(value.slice(4, -1), chatKey(id)) : value;
+    
+const state={messages:[],chatId:"",chatName:"",replyId:"",image:"",messagesSnapshot:"",messagesLoading:false,sending:false};
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+
+    const request = async (endpoint, fields) => {
+        const form = new FormData();
+        Object.entries(fields).forEach(([key, value]) => form.append(key, value ?? ""));
+        form.append("api-key", API_KEY);
+        const response = await fetch(API_URL + "/" + endpoint, { method: "POST", body: form });
+        return response.json();
+    };
+
+    const handleFailure = (json) => {
+        if (json && json.error === "wrong_token") {
+            localStorage.removeItem("token");
+            localStorage.removeItem("loggedUser");
+            window.location.href = "index.html";
+        }
+    };
+
+const messageText = (text) => {
+        if (/^NE5\[/.test(text) && text.endsWith("]")) return "Зашифрованное сообщение";
+        if (/^NE[1234]\[/.test(text) && text.endsWith("]")) return "Устаревшее шифрование";
+        if (/^NE[678]\[/.test(text) && text.endsWith("]")) return "Обновите приложение";
+        return text;
+    };
+
+    const renderMessages = () => {
+        const list = byId("messages-list");
+        if (!state.messages.length) {
+            list.innerHTML = '<div class="message">Сообщений нет</div>';
+            return;
+        }
+        list.innerHTML = state.messages.map((item) => {
+            const mine = String(item.me) === "true";
+            const rawText = String(item.text ?? item.message ?? item.content ?? "");
+            const decodedText = decodeNE5(rawText, state.chatId);
+            let decodedReply = String(item.reply ?? item.replyText ?? "");
+            const imageSrc = item.image || item.imageUrl || item.photo || "";
+            if (/^Вы: NE5\[/.test(decodedReply) && decodedReply.endsWith("]")) decodedReply = "Вы: " + decode(decodedReply.slice(8, -1), chatKey(state.chatId));
+            else decodedReply = decodeNE5(decodedReply, state.chatId);
+            const decodedDisplay = messageText(decodedText);
+            const text = decodedDisplay.trim() === "" && rawText.startsWith("NE5[")
+                ? "[Не удалось расшифровать сообщение — проверьте ключ чата]"
+                : decodedDisplay;
+            const reply = messageText(decodedReply);
+            const visibleText = text || (!imageSrc && !reply ? "[Сообщение без текста]" : "");
+            return '<article class="chat-bubble ' + (mine ? "mine" : "theirs") + '" data-message-id="' + escapeHtml(item.id) + '">' +
+                (reply ? '<div class="bubble-reply"><i class="fa fa-reply"></i> ' + escapeHtml(reply) + '</div>' : '') +
+                (visibleText ? '<div class="bubble-text">' + escapeHtml(visibleText) + '</div>' : '') +
+                (imageSrc ? '<img class="bubble-image" src="' + escapeHtml(imageSrc) + '" alt="Изображение в сообщении" loading="lazy">' : '') +
+                '<div class="bubble-meta"><i class="fa ' + (item.isUnread === "1" ? "fa-circle" : "fa-check-circle") + '"></i><span>' +
+                escapeHtml(item.formattedTime || "") + '</span></div></article>';
+        }).join("");
+        list.querySelectorAll(".chat-bubble").forEach((bubble) => bubble.addEventListener("click", () => {
+            const item = state.messages.find((message) => String(message.id) === bubble.dataset.messageId);
+            if (!item) return;
+            state.replyId = String(item.id);
+            byId("reply-preview-text").textContent = "Ответ на: " + (messageText(decodeNE5(String(item.text ?? item.message ?? item.content ?? ""), state.chatId)) || "(изображение)");
+            byId("reply-preview").hidden = false;
+            byId("message-input").focus();
+        }));
+    };
+
+const scrollMessagesToBottom = () => {
+        const list = byId("messages-list");
+        const lastMessage = list.lastElementChild;
+        const scroll = () => { list.scrollTop = list.scrollHeight; if (lastMessage) lastMessage.scrollIntoView({ block: "end" }); };
+        requestAnimationFrame(() => { scroll(); requestAnimationFrame(scroll); });
+        window.setTimeout(scroll, 100);
+        window.setTimeout(scroll, 350);
+    };
+
+    const loadMessages = async (initial = false) => {
+        if (!state.chatId || state.messagesLoading) return;
+        state.messagesLoading = true;
+        try {
+            const json = await request("getMessages.php", { token, chat: state.chatId });
+            let messages = [];
+            if (json.result === "success" && Array.isArray(json.messages)) {
+                messages = json.messages.slice();
+                messages.pop();
+            } else if (json.result !== "empty") {
+                handleFailure(json);
+                throw new Error(json.error || "Не удалось загрузить сообщения.");
+            }
+            const snapshot = JSON.stringify(messages);
+            if (snapshot !== state.messagesSnapshot) {
+                const list = byId("messages-list");
+                const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 100;
+                state.messages = messages;
+                state.messagesSnapshot = snapshot;
+                renderMessages();
+                if (initial) {
+                    byId("messages-list").querySelectorAll(".bubble-image").forEach(image => {
+                        if (!image.complete) image.addEventListener("load", scrollMessagesToBottom, { once: true });
+                    });
+                }
+                if (nearBottom || initial) scrollMessagesToBottom();
+            } else if (initial) {
+                scrollMessagesToBottom();
+            }
+        } catch (error) {
+            console.error("getMessages:", error);
+            if (initial) byId("conversation-loading").textContent = error.message || "Проблемы с соединением.";
+        } finally {
+            state.messagesLoading = false;
+            state.firstMessagesLoad = false;
+            byId("conversation-loading").hidden = true;
+            byId("messages-list").hidden = false;
+            if (initial) scrollMessagesToBottom();
+        }
+    };
+    
+const clearImage = () => {
+        state.image = "";
+        byId("message-image").value = "";
+        byId("image-preview-wrap").hidden = true;
+        byId("message-image-preview").removeAttribute("src");
+    };
+
+const selectImage = (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        if (!["image/jpeg", "image/png"].includes(file.type) || !/\.(jpe?g|png)$/i.test(file.name)) {
+            byId("composer-status").textContent = "Поддерживаются только JPG, JPEG и PNG.";
+            clearImage();
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+            state.image = String(reader.result || "");
+            byId("message-image-preview").src = state.image;
+            byId("image-preview-wrap").hidden = false;
+            byId("composer-status").textContent = file.name;
+        };
+        reader.onerror = () => {
+            byId("composer-status").textContent = "Не удалось прочитать изображение.";
+            clearImage();
+        };
+        reader.readAsDataURL(file);
+    };
+
+const sendMessage = async (event) => {
+        event.preventDefault();
+        if (state.sending) return;
+        const text = byId("message-input").value.trim();
+        if (!text && !state.image) return;
+        state.sending = true;
+        const button = byId("message-form").querySelector('button[type="submit"]');
+        button.disabled = true;
+        byId("composer-status").textContent = "Отправка...";
+        try {
+            const json = await request("sendMessage.php", {
+                token, chat: state.chatId, text: "NE5[" + encode(text, chatKey(state.chatId)) + "]", image: state.image, reply: state.replyId
+            });
+            if (json.result === "failure") {
+                handleFailure(json);
+                throw new Error(json.error || "Не удалось отправить сообщение.");
+            }
+            if (json.result !== "success") throw new Error("Не удалось отправить сообщение.");
+            byId("message-input").value = "";
+            byId("composer-status").textContent = "";
+            state.replyId = "";
+            byId("reply-preview").hidden = true;
+            clearImage();
+            state.messagesSnapshot = "";
+            await loadMessages(false);
+            byId("messages-list").scrollTop = byId("messages-list").scrollHeight;
+        } catch (error) {
+            byId("composer-status").textContent = error.message || "Проблемы с соединением.";
+        } finally {
+            state.sending = false;
+            button.disabled = false;
+        }
+    };
+
+const params=new URLSearchParams(location.search);state.chatId=params.get("id")||"";state.chatName=params.get("name")||"Чат";byId("messages-title").textContent=state.chatName;
+byId("back-to-chats").addEventListener("click",()=>location.href="messages.html");
+byId("message-form").addEventListener("submit",sendMessage);byId("message-image").addEventListener("change",selectImage);byId("remove-message-image").addEventListener("click",clearImage);byId("cancel-reply").addEventListener("click",()=>{state.replyId="";byId("reply-preview").hidden=true;});
+if(!token){location.href="index.html";return;}if(!state.chatId){location.href="messages.html";return;}
+loadMessages(true);const timer=setInterval(()=>loadMessages(false),2000);
+const updateViewport=()=>{const viewport=window.visualViewport;document.documentElement.style.setProperty("--app-vh",(viewport?viewport.height:window.innerHeight)+"px");document.documentElement.style.setProperty("--app-vv-top",(viewport?viewport.offsetTop:0)+"px");};updateViewport();if(window.visualViewport){window.visualViewport.addEventListener("resize",updateViewport);window.visualViewport.addEventListener("scroll",updateViewport);}window.addEventListener("resize",updateViewport);
+window.addEventListener("beforeunload",()=>{clearInterval(timer);if(window.visualViewport){window.visualViewport.removeEventListener("resize",updateViewport);window.visualViewport.removeEventListener("scroll",updateViewport);}window.removeEventListener("resize",updateViewport);});
+})();</script></body></html>

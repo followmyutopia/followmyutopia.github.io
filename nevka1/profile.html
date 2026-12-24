@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta charset="utf-8">
+    <title>Профиль — Невка Lite</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <script>
+const API_URL = "https://nevka.selooslino.ru/api";
+const API_KEY = "qonxod-Kicmad-4puvhy";
+let token = localStorage.getItem("token");
+let loggedUser = localStorage.getItem("loggedUser");
+const logout = () => { localStorage.clear(); window.location.href = "index.html"; };
+const getUserData = async (id) => {
+  const formData = new FormData();
+  formData.append("id", id);
+  formData.append("token", token);
+  formData.append("api-key", API_KEY);
+  const response = await fetch(API_URL + "/getUserData.php", { method: "POST", body: formData });
+  return await response.json();
+};
+</script>
+</head>
+<body>
+    <div id="header">
+        Профиль
+        <button class="header-icon-button" type="button" onclick="window.location.href='settings.html'" aria-label="Настройки" title="Настройки"><i class="fa fa-cog"></i></button>
+    </div>
+
+    <main id="content">
+        <div id="profile-loading" class="message">Загрузка профиля...</div>
+        <div id="profile-error" class="message error" hidden></div>
+
+        <section id="profile-info" hidden>
+            <div class="profile-top">
+                <img id="profile-avatar" class="profile-avatar" src="" alt="Аватар">
+                <div class="profile-identity">
+                    <div id="profile-name" class="profile-name"></div>
+                    <div id="profile-online" class="profile-online"></div>
+                </div>
+            </div>
+
+            <p id="profile-status" class="profile-status" hidden></p>
+            <button id="edit-status-button" class="text-button" type="button">Установить статус</button>
+
+            <div id="profile-details" class="profile-details" hidden>
+                <div id="profile-city"></div>
+                <div id="profile-bio"></div>
+            </div>
+
+            <div class="profile-actions">
+                <button type="button" class="wide-action-button" onclick="openPostDialog()">Написать пост</button>
+            </div>
+        </section>
+
+        <section id="wall-section" hidden>
+            <div id="wall-loading" class="message">Загрузка записей...</div>
+            <div id="wall-empty" class="message" hidden>Записей на стене нет</div>
+            <div id="wall"></div>
+        </section>
+    </main>
+
+    <div id="footer">
+        <a href="feed.html" class="tab"><i class="fa fa-home"></i><span>Лента</span></a>
+        <a href="people.html" class="tab"><i class="fa fa-users"></i><span>Люди</span></a>
+        <a href="messages.html" class="tab"><i class="fa fa-comments"></i><span>Сообщения</span></a>
+        <a href="profile.html" class="tab active"><i class="fa fa-user"></i><span>Профиль</span></a>
+    </div>
+
+    <div id="status-dialog" class="dialog-backdrop" hidden>
+        <form id="status-form" class="dialog">
+            <h3>Введите новый статус:</h3>
+            <input id="status-input" type="text" maxlength="127" autocomplete="off">
+            <div class="dialog-actions">
+                <button type="button" class="secondary-button" id="cancel-status">Отменить</button>
+                <button type="submit">Установить</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="post-dialog" class="dialog-backdrop" hidden>
+        <form id="post-form" class="dialog post-dialog">
+            <div class="dialog-heading"><h3>Написать пост</h3><button type="button" class="icon-button" id="close-post" aria-label="Закрыть"><i class="fa fa-times"></i></button></div>
+            <label for="post-input">Пост:</label>
+            <textarea id="post-input" maxlength="1023" rows="6" placeholder="Что нового?"></textarea>
+            <div class="post-attachment-row">
+                <label for="post-image-input" class="attach-button"><i class="fa fa-picture-o"></i> Добавить изображение</label>
+                <input id="post-image-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
+                <span id="post-image-name" class="attachment-name">Можно добавить изображение</span>
+            </div>
+            <div id="post-image-preview-wrap" class="post-image-preview-wrap" hidden><img id="post-image-preview" alt="Предпросмотр изображения"><button type="button" class="secondary-button" id="remove-post-image">Убрать изображение</button></div>
+            <p id="post-error" class="dialog-error" role="alert"></p>
+            <div class="dialog-actions"><button type="button" class="secondary-button" id="cancel-post">Отменить</button><button type="submit" id="publish-post">Опубликовать</button></div>
+        </form>
+    </div>
+
+    <div id="delete-dialog" class="dialog-backdrop" hidden>
+        <div class="dialog">
+            <h3>Удалить запись?</h3>
+            <div class="dialog-actions">
+                <button type="button" class="secondary-button" id="cancel-delete">Отменить</button>
+                <button type="button" id="confirm-delete" class="danger-button">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let userData = null;
+        let postToDelete = null;
+        let refreshTimer = null;
+        let wallHasLoaded = false;
+        let wallSnapshot = null;
+        let selectedPostImage = "";
+
+        const byId = (id) => document.getElementById(id);
+
+        const showNotImplemented = (name) => {
+            alert(name + " пока не реализовано в мобильной версии.");
+        };
+
+        const apiRequest = async (endpoint, fields) => {
+            const formData = new FormData();
+            Object.keys(fields).forEach((key) => formData.append(key, fields[key]));
+            formData.append("api-key", API_KEY);
+
+            const response = await fetch(API_URL + "/" + endpoint, {
+                method: "POST",
+                body: formData
+            });
+            return await response.json();
+        };
+
+        const handleApiFailure = (json) => {
+            if (json && json.error === "wrong_token") {
+                localStorage.removeItem("token");
+                localStorage.removeItem("loggedUser");
+                window.location.href = "index.html";
+                return true;
+            }
+            return false;
+        };
+
+        const loadProfile = async () => {
+            if (!token || !loggedUser) {
+                window.location.href = "index.html";
+                return;
+            }
+
+            try {
+                const json = await getUserData(loggedUser);
+                if (json.result === "failure") {
+                    handleApiFailure(json);
+                    throw new Error(json.error || "Не удалось загрузить профиль");
+                }
+                if (json.result !== "success") throw new Error("Не удалось загрузить профиль");
+
+                userData = json;
+                if (!json.firstname || !json.lastname) {
+                    byId("profile-error").textContent = "Заполните имя и фамилию в настройках профиля.";
+                    byId("profile-error").hidden = false;
+                }
+                renderProfile(json);
+                byId("profile-loading").hidden = true;
+                byId("profile-info").hidden = false;
+                byId("wall-section").hidden = false;
+                await loadWall();
+            } catch (error) {
+                console.error("Profile loading error:", error);
+                byId("profile-loading").hidden = true;
+                byId("profile-error").textContent = error.message || "Проблемы с интернетом";
+                byId("profile-error").hidden = false;
+            }
+        };
+
+        const renderProfile = (user) => {
+            byId("profile-avatar").src = user.avatar || "";
+            byId("profile-avatar").alt = [user.firstname, user.lastname].filter(Boolean).join(" ") || "Аватар";
+            byId("profile-name").textContent = [user.firstname, user.lastname].filter(Boolean).join(" ");
+
+            if (user.online === "online") {
+                byId("profile-online").textContent = "● Онлайн";
+                byId("profile-online").className = "profile-online online";
+            } else {
+                byId("profile-online").textContent = user.online ? "Был(а) в сети: " + user.online : "";
+                byId("profile-online").className = "profile-online offline";
+            }
+
+            byId("profile-status").textContent = user.status || "";
+            byId("profile-status").hidden = !user.status;
+
+            const hasCity = Boolean(user.city);
+            const hasBio = Boolean(user.bio);
+            byId("profile-city").textContent = hasCity ? "Город: " + user.city : "";
+            byId("profile-bio").textContent = hasBio ? "Информация: " + user.bio : "";
+            byId("profile-city").hidden = !hasCity;
+            byId("profile-bio").hidden = !hasBio;
+            byId("profile-details").hidden = !hasCity && !hasBio;
+        };
+
+        const loadWall = async () => {
+            if (!wallHasLoaded) byId("wall-loading").hidden = false;
+            try {
+                const json = await apiRequest("getWall.php", { id: loggedUser });
+                if (json.result === "failure") {
+                    handleApiFailure(json);
+                    throw new Error(json.error || "Не удалось загрузить стену");
+                }
+
+                let posts = [];
+                if (json.result === "success" && Array.isArray(json.wall)) {
+                    posts = json.wall.slice(0, -1);
+                } else if (json.result !== "empty") {
+                    throw new Error("Не удалось загрузить стену");
+                }
+                const snapshot = JSON.stringify(posts);
+                if (snapshot !== wallSnapshot) {
+                    renderWall(posts);
+                    wallSnapshot = snapshot;
+                }
+                wallHasLoaded = true;
+            } catch (error) {
+                console.error("Wall loading error:", error);
+                if (!wallHasLoaded) {
+                    byId("wall-empty").textContent = error.message || "Не удалось загрузить записи";
+                    byId("wall-empty").hidden = false;
+                }
+            } finally {
+                byId("wall-loading").hidden = true;
+            }
+        };
+
+        const renderWall = (posts) => {
+            const wall = byId("wall");
+            wall.replaceChildren();
+            byId("wall-empty").hidden = posts.length !== 0;
+
+            posts.forEach((post) => {
+                const card = document.createElement("article");
+                card.className = "wall-post";
+
+                const author = document.createElement("div");
+                author.className = "post-author";
+
+                const avatar = document.createElement("img");
+                avatar.className = "post-avatar";
+                avatar.src = userData.avatar || "";
+                avatar.alt = "";
+                author.appendChild(avatar);
+
+                const authorInfo = document.createElement("div");
+                const name = document.createElement("div");
+                name.className = "post-author-name";
+                name.textContent = [userData.firstname, userData.lastname].filter(Boolean).join(" ");
+                const time = document.createElement("div");
+                time.className = "post-time";
+                time.textContent = post.formattedTime || "";
+                authorInfo.append(name, time);
+                author.appendChild(authorInfo);
+                card.appendChild(author);
+
+                if (post.text) {
+                    const text = document.createElement("p");
+                    text.className = "post-text";
+                    text.textContent = post.text;
+                    card.appendChild(text);
+                }
+
+                if (post.image) {
+                    const image = document.createElement("img");
+                    image.className = "post-image";
+                    image.src = post.image;
+                    image.alt = "Изображение записи";
+                    image.loading = "lazy";
+                    card.appendChild(image);
+                }
+
+                const footer = document.createElement("div");
+                footer.className = "post-footer";
+                const likeButton = document.createElement("button");
+                likeButton.type = "button";
+                likeButton.className = "like-button";
+                let likes = [];
+                try {
+                    likes = Array.isArray(post.likes) ? post.likes : JSON.parse(post.likes || "[]");
+                } catch (_) {
+                    likes = [];
+                }
+                const liked = likes.includes(parseInt(loggedUser, 10));
+                likeButton.classList.toggle("liked", liked);
+                likeButton.textContent = "♥" + (likes.length ? " " + likes.length : "");
+                likeButton.addEventListener("click", () => likePost(post.id));
+                footer.appendChild(likeButton);
+
+                const deleteButton = document.createElement("button");
+                deleteButton.type = "button";
+                deleteButton.className = "delete-button";
+                deleteButton.textContent = "Удалить";
+                deleteButton.addEventListener("click", () => openDeleteDialog(post.id));
+                footer.appendChild(deleteButton);
+                card.appendChild(footer);
+                wall.appendChild(card);
+            });
+        };
+
+        const openPostDialog = () => {
+            byId("post-input").value = "";
+            byId("post-error").textContent = "";
+            clearPostImage();
+            byId("post-dialog").hidden = false;
+            byId("post-input").focus();
+        };
+        const closePostDialog = () => { byId("post-dialog").hidden = true; };
+        const clearPostImage = () => {
+            selectedPostImage = "";
+            byId("post-image-input").value = "";
+            byId("post-image-name").textContent = "Можно добавить изображение";
+            byId("post-image-preview-wrap").hidden = true;
+            byId("post-image-preview").removeAttribute("src");
+        };
+        const choosePostImage = (event) => {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const validType = ["image/jpeg", "image/png"].includes(file.type);
+            const validExtension = /\.(jpe?g|png)$/i.test(file.name);
+            if (!validType || !validExtension) {
+                byId("post-error").textContent = "Можно прикрепить только JPG, JPEG или PNG.";
+                clearPostImage();
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                selectedPostImage = String(reader.result || "");
+                byId("post-image-name").textContent = file.name;
+                byId("post-image-preview").src = selectedPostImage;
+                byId("post-image-preview-wrap").hidden = false;
+                byId("post-error").textContent = "";
+            };
+            reader.onerror = () => {
+                byId("post-error").textContent = "Не удалось прочитать изображение.";
+                clearPostImage();
+            };
+            reader.readAsDataURL(file);
+        };
+        const publishPost = async (event) => {
+            event.preventDefault();
+            const text = byId("post-input").value.trim();
+            if (!text && !selectedPostImage) {
+                byId("post-error").textContent = "Пост не может быть пустым.";
+                return;
+            }
+            const button = byId("publish-post");
+            button.disabled = true;
+            button.textContent = "Публикация...";
+            byId("post-error").textContent = "";
+            try {
+                const json = await apiRequest("postWall.php", { token, text, image: selectedPostImage });
+                if (json.result === "failure") {
+                    handleApiFailure(json);
+                    byId("post-error").textContent = json.error || "Не удалось опубликовать запись.";
+                } else if (json.result === "success") {
+                    closePostDialog();
+                    wallSnapshot = null;
+                    await loadWall();
+                } else {
+                    byId("post-error").textContent = "Не удалось опубликовать запись.";
+                }
+            } catch (error) {
+                console.error("Post creation error:", error);
+                byId("post-error").textContent = "Проблемы с интернетом.";
+            } finally {
+                button.disabled = false;
+                button.textContent = "Опубликовать";
+            }
+        };
+        const openStatusDialog = () => {
+            byId("status-input").value = userData ? (userData.status || "") : "";
+            byId("status-dialog").hidden = false;
+            byId("status-input").focus();
+        };
+
+        const closeStatusDialog = () => {
+            byId("status-dialog").hidden = true;
+        };
+
+        const setStatus = async (event) => {
+            event.preventDefault();
+            const status = byId("status-input").value.trim();
+            try {
+                const json = await apiRequest("setStatus.php", { token, status });
+                if (json.result === "failure") {
+                    handleApiFailure(json);
+                    alert(json.error || "Не удалось установить статус");
+                } else if (json.result === "success") {
+                    userData.status = status;
+                    renderProfile(userData);
+                    closeStatusDialog();
+                }
+            } catch (error) {
+                console.error("Status update error:", error);
+                alert("Проблемы с интернетом");
+            }
+        };
+
+        const openDeleteDialog = (id) => {
+            postToDelete = id;
+            byId("delete-dialog").hidden = false;
+        };
+
+        const closeDeleteDialog = () => {
+            postToDelete = null;
+            byId("delete-dialog").hidden = true;
+        };
+
+        const deletePost = async () => {
+            if (!postToDelete) return;
+            try {
+                const json = await apiRequest("deletePost.php", { token, postId: postToDelete });
+                if (json.result === "failure") {
+                    handleApiFailure(json);
+                    alert(json.error || "Не удалось удалить запись");
+                } else if (json.result === "success") {
+                    closeDeleteDialog();
+                    await loadWall();
+                }
+            } catch (error) {
+                console.error("Post deletion error:", error);
+                alert("Проблемы с интернетом");
+            }
+        };
+
+        const likePost = async (postId) => {
+            try {
+                const json = await apiRequest("likePost.php", { token, postId });
+                if (json.result === "failure") {
+                    handleApiFailure(json);
+                    alert(json.error || "Не удалось поставить отметку");
+                } else if (json.result === "success") {
+                    await loadWall();
+                }
+            } catch (error) {
+                console.error("Like error:", error);
+                alert("Проблемы с интернетом");
+            }
+        };
+
+        byId("edit-status-button").addEventListener("click", openStatusDialog);
+        byId("post-form").addEventListener("submit", publishPost);
+        byId("post-image-input").addEventListener("change", choosePostImage);
+        byId("remove-post-image").addEventListener("click", clearPostImage);
+        byId("cancel-post").addEventListener("click", closePostDialog);
+        byId("close-post").addEventListener("click", closePostDialog);
+        byId("status-form").addEventListener("submit", setStatus);
+        byId("cancel-status").addEventListener("click", closeStatusDialog);
+        byId("cancel-delete").addEventListener("click", closeDeleteDialog);
+        byId("confirm-delete").addEventListener("click", deletePost);
+
+        loadProfile();
+        refreshTimer = window.setInterval(async () => {
+            if (document.visibilityState === "visible") {
+                try {
+                    const json = await getUserData(loggedUser);
+                    if (json.result === "success") {
+                        userData = json;
+                        renderProfile(json);
+                        await loadWall();
+                    } else if (json.result === "failure") {
+                        handleApiFailure(json);
+                    }
+                } catch (error) {
+                    console.error("Profile refresh error:", error);
+                }
+            }
+        }, 5000);
+
+        window.addEventListener("beforeunload", () => window.clearInterval(refreshTimer));
+    </script>
+</body>
+</html>

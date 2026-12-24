@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta charset="utf-8">
+<title>Профиль — Nevka</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<script>
+const API_URL = "https://nevka.selooslino.ru/api";
+const API_KEY = "qonxod-Kicmad-4puvhy";
+let token = localStorage.getItem("token");
+let loggedUser = localStorage.getItem("loggedUser");
+const logout = () => { localStorage.clear(); window.location.href = "index.html"; };
+const getUserData = async (id) => {
+  const formData = new FormData();
+  formData.append("id", id);
+  formData.append("token", token);
+  formData.append("api-key", API_KEY);
+  const response = await fetch(API_URL + "/getUserData.php", { method: "POST", body: formData });
+  return await response.json();
+};
+</script>
+</head>
+<body>
+<div id="header"><button class="messages-back" type="button" onclick="history.back()" aria-label="Назад"><i class="fa fa-chevron-left"></i></button><span id="person-title">Профиль</span></div>
+<main id="content" class="person-content">
+<div id="person-loading" class="message">Загрузка профиля...</div>
+<div id="person-view" hidden></div>
+</main>
+<div id="footer">
+<a href="feed.html" class="tab"><i class="fa fa-home"></i><span>Лента</span></a>
+<a href="people.html" class="tab active"><i class="fa fa-users"></i><span>Люди</span></a>
+<a href="messages.html" class="tab"><i class="fa fa-comments"></i><span>Сообщения</span></a>
+<a href="profile.html" class="tab"><i class="fa fa-user"></i><span>Профиль</span></a>
+</div>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const params = new URLSearchParams(location.search);
+ const id = params.get("id") || "";
+ const name = params.get("name") || "Профиль";
+ const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ let user = null, wall = [];
+ const postForm = async (endpoint, fields) => {
+   const form = new FormData();
+   Object.entries(fields).forEach(([key,value]) => form.append(key,value ?? ""));
+   form.append("api-key", API_KEY);
+   const response = await fetch(API_URL + "/" + endpoint, {method:"POST",body:form});
+   return response.json();
+ };
+ const load = async () => {
+   try {
+     const [profile, posts] = await Promise.all([
+       postForm("getUserData.php",{id,token}),
+       postForm("getWall.php",{id})
+     ]);
+     if (profile.result !== "success") throw new Error(profile.error || "Не удалось загрузить профиль.");
+     user = profile;
+     if (posts.result === "success" && Array.isArray(posts.wall)) { wall = posts.wall.slice(); wall.pop(); }
+     else if (posts.result === "empty") wall = [];
+     render();
+   } catch(error) {
+     console.error("person:",error);
+     $("person-loading").textContent = error.message || "Проблемы с соединением.";
+   }
+ };
+ const render = () => {
+   $("person-title").textContent = name;
+   const online = user.online === "online";
+   let html = '<section class="person-top"><img class="person-avatar" src="' + esc(user.avatar || "") + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+    '<div class="person-identity"><div class="person-name">' + esc(user.firstname) + '</div><div class="person-name">' + esc(user.lastname) + '</div>' +
+    '<div class="person-online ' + (online ? "is-online" : "") + '">' + (online ? "Онлайн" : "Был(а) в сети: " + esc(user.online || "неизвестно")) + '</div></div></section>';
+   if (user.status) html += '<p class="person-status">' + esc(user.status) + '</p>';
+   if (user.city || user.bio) html += '<section class="person-details">' + (user.city ? '<div>Город: ' + esc(user.city) + '</div>' : '') + (user.bio ? '<div>Информация: ' + esc(user.bio) + '</div>' : '') + '</section>';
+   html += '<div class="person-actions"><button type="button" id="person-message" class="wide-action-button">Написать сообщение</button></div>';
+   html += '<h3 class="person-wall-title">Стена</h3>';
+   if (!wall.length) html += '<div class="people-empty">Записей на стене нет</div>';
+   html += wall.map(post => {
+     let likes=[]; try { likes=JSON.parse(post.likes || "[]"); if(!Array.isArray(likes)) likes=[]; } catch(e) {}
+     const liked=likes.map(String).includes(String(loggedUser));
+     return '<article class="wall-post"><div class="post-author"><img class="post-avatar" src="' + esc(user.avatar || "") + '" alt=""><div><div class="post-author-name">' + esc(user.firstname + " " + user.lastname) + '</div><div class="post-time">' + esc(post.formattedTime || "") + '</div></div></div>' +
+      (post.text ? '<div class="post-text">' + esc(post.text) + '</div>' : '') +
+      (post.image ? '<img class="post-image" src="' + esc(post.image) + '" alt="Изображение записи" loading="lazy">' : '') +
+      '<div class="post-footer"><button class="like-button ' + (liked ? "liked" : "") + '" data-post-id="' + esc(post.id) + '"><i class="fa fa-heart"></i>' + (likes.length ? ' ' + likes.length : '') + '</button></div></article>';
+   }).join("");
+   $("person-view").innerHTML=html;
+   $("person-loading").hidden=true;
+   $("person-view").hidden=false;
+   $("person-message").addEventListener("click",()=>location.href="chat.html?id="+encodeURIComponent(id)+"&name="+encodeURIComponent(user.firstname+" "+user.lastname));
+   $("person-view").querySelectorAll(".like-button").forEach(button=>button.addEventListener("click",async()=>{
+     button.disabled=true;
+     try {
+       const result=await postForm("likePost.php",{token,postId:button.dataset.postId});
+       if(result.result==="success") { const updated=await postForm("getWall.php",{id}); if(updated.result==="success"){wall=updated.wall.slice();wall.pop();} else wall=[]; render(); }
+       else if(result.error==="wrong_token"){localStorage.removeItem("token");localStorage.removeItem("loggedUser");location.href="index.html";}
+     } catch(error){console.error("likePost:",error);button.disabled=false;}
+   }));
+ };
+ if (!token) { location.href="index.html"; return; }
+ if (!id) { location.href="people.html"; return; }
+ load();
+})();
+</script>
+</body>
+</html>

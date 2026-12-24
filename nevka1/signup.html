@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#031b27"><title>Регистрация — Невка</title>
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<script>
+const API_URL = "https://nevka.selooslino.ru/api";
+const API_KEY = "qonxod-Kicmad-4puvhy";
+let token = localStorage.getItem("token");
+let loggedUser = localStorage.getItem("loggedUser");
+const logout = () => { localStorage.clear(); window.location.href = "index.html"; };
+const getUserData = async (id) => {
+  const formData = new FormData();
+  formData.append("id", id);
+  formData.append("token", token);
+  formData.append("api-key", API_KEY);
+  const response = await fetch(API_URL + "/getUserData.php", { method: "POST", body: formData });
+  return await response.json();
+};
+</script>
+</head>
+<body class="login-page">
+<main class="auth-shell">
+<section class="auth-card">
+<a class="auth-back" href="index.html">← Ко входу</a>
+<img class="auth-logo" src="../assets/icns/splash-icon-light.png" alt="Логотип Невки">
+<h1>Регистрация</h1>
+<p class="login-subtitle">Создайте аккаунт Невки</p>
+<form id="signup-form" novalidate>
+<label class="login-label" for="signup-email">Электронная почта</label>
+<div class="login-field"><i class="fa fa-envelope-o" aria-hidden="true"></i><input id="signup-email" type="email" maxlength="63" autocomplete="email" spellcheck="false" required></div>
+<div id="signup-extra" hidden>
+<label class="login-label" for="signup-code">Код подтверждения</label>
+<div class="login-field"><i class="fa fa-key" aria-hidden="true"></i><input id="signup-code" maxlength="63" autocomplete="one-time-code" inputmode="numeric"></div>
+<label class="login-label" for="signup-password">Новый пароль</label>
+<div class="login-field"><i class="fa fa-lock" aria-hidden="true"></i><input id="signup-password" type="password" maxlength="63" autocomplete="new-password"></div>
+<label class="login-label" for="signup-confirm">Повторите пароль</label>
+<div class="login-field"><i class="fa fa-lock" aria-hidden="true"></i><input id="signup-confirm" type="password" maxlength="63" autocomplete="new-password"></div>
+</div>
+<p id="signup-status" class="login-error signup-status" role="status" aria-live="polite"></p>
+<button class="login-submit" id="signup-submit" type="submit">Выслать код подтверждения</button>
+</form>
+<p class="signup-policy">Регистрируясь в Невке, Вы принимаете политику здравого смысла. Ведите себя хорошо и не будете забанены.</p>
+</section>
+</main>
+<script>
+if (token) location.replace("profile.html");
+const form=document.getElementById("signup-form"), emailInput=document.getElementById("signup-email");
+const extra=document.getElementById("signup-extra"), codeInput=document.getElementById("signup-code");
+const passInput=document.getElementById("signup-password"), confirmInput=document.getElementById("signup-confirm");
+const status=document.getElementById("signup-status"), submit=document.getElementById("signup-submit");
+let expectedCode="", codeSent=false, busy=false;
+form.addEventListener("submit", async event=>{
+ event.preventDefault(); if(busy)return;
+ const email=emailInput.value.trim();
+ const setBusy=(value,label)=>{busy=value;submit.disabled=value;submit.textContent=label;};
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){status.textContent="Введите корректный адрес электронной почты.";return;}
+ if(!codeSent){
+   setBusy(true,"Проверка почты…"); status.textContent="Проверка почты, подождите…";
+   emailInput.disabled=true;
+   try{
+     const data=new FormData();data.append("email",email);data.append("api-key",API_KEY);
+     const response=await fetch(API_URL+"/sendConfirmation.php",{method:"POST",body:data});
+     const json=await response.json();
+     if(json.result==="failure"){status.textContent=json.error||"Не удалось отправить код.";emailInput.disabled=false;}
+     else if(json.result==="success"){expectedCode=String(json.code??"");codeSent=true;extra.hidden=false;status.textContent="Код выслан на почту";submit.textContent="Зарегистрироваться";codeInput.focus();}
+     else{status.textContent="Неожиданный ответ сервера.";emailInput.disabled=false;}
+   }catch(error){status.textContent="Проблемы с интернетом. Попробуйте ещё раз.";emailInput.disabled=false;}
+   finally{setBusy(false,codeSent?"Зарегистрироваться":"Выслать код подтверждения");}
+   return;
+ }
+ const password=passInput.value.trim(), confirmation=confirmInput.value.trim();
+ if(!password){status.textContent="Пароль не может быть пустым";return;}
+ if(password!==confirmation){status.textContent="Пароли не совпадают";return;}
+ if(String(codeInput.value).trim()!==expectedCode){status.textContent="Неправильный код подтверждения";return;}
+ setBusy(true,"Регистрация…");status.textContent="Регистрация…";
+ try{
+   const data=new FormData();data.append("email",email);data.append("password",password);data.append("api-key",API_KEY);
+   const response=await fetch(API_URL+"/signUp.php",{method:"POST",body:data});
+   const json=await response.json();
+   if(json.result==="failure"){status.textContent=json.error||"Не удалось создать пользователя.";setBusy(false,"Зарегистрироваться");}
+   else if(json.result==="success"){
+     status.textContent="Пользователь успешно создан! Выполняется вход…";
+     const auth=new FormData();auth.append("login",email);auth.append("password",password);auth.append("api-key",API_KEY);
+     const loginResponse=await fetch(API_URL+"/login.php",{method:"POST",body:auth});
+     const loginJson=await loginResponse.json();
+     if(loginJson.result==="success"){localStorage.setItem("token",loginJson.token);localStorage.setItem("loggedUser",loginJson.userId);location.replace("profile.html");}
+     else{status.textContent="Аккаунт создан. Вернитесь ко входу и войдите с новым паролем.";setBusy(false,"Зарегистрироваться");}
+   }else{status.textContent="Неожиданный ответ сервера.";setBusy(false,"Зарегистрироваться");}
+ }catch(error){status.textContent="Проблемы с соединением. Если аккаунт уже создан, попробуйте войти.";setBusy(false,"Зарегистрироваться");}
+});
+</script>
+</body></html>
