@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover">
+<meta charset="utf-8">
+<title>Общий чат села Ослино</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+</head>
+<body class="oslino-theme">
+<header id="header">
+<button class="messages-back" type="button" onclick="location.href='messages.html'" aria-label="К списку сообщений"><i class="fa fa-chevron-left"></i></button>
+<span>Общий чат села Ослино</span>
+</header>
+<main id="content">
+<div id="oslino-loading" class="message">Загрузка сообщений...</div>
+<div id="oslino-messages" class="oslino-messages" hidden></div>
+</main>
+<div class="oslino-composer-dock">
+<div id="oslino-reply-preview" class="oslino-reply-preview" hidden><i class="fa fa-reply"></i><span id="oslino-reply-text"></span><button id="oslino-cancel-reply" type="button" aria-label="Отменить ответ"><i class="fa fa-times"></i></button></div>
+<p id="oslino-status" class="oslino-error" style="display: none;"></p>
+<form id="oslino-message-form" class="oslino-composer">
+<input id="oslino-message-input" type="text" maxlength="2048" placeholder="Сообщение..." autocomplete="off" aria-label="Сообщение">
+<button type="submit" aria-label="Отправить"><i class="fa fa-paper-plane-o"></i></button>
+</form>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let token = localStorage.getItem("seloOslinoToken");
+  let messages = [];
+  let replyTo = "0";
+  let loading = false;
+  let sending = false;
+  let snapshot = "";
+  let hasLoadedOnce = false;
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  const logoutInvalid = () => {
+    localStorage.removeItem("seloOslinoToken");
+    localStorage.removeItem("seloOslinoUsername");
+    localStorage.removeItem("seloOslinoLoggedIn");
+    location.href = "oslino-login.html";
+  };
+  const request = async (endpoint, fields) => {
+    const form = new FormData();
+    Object.entries(fields).forEach(([key,value]) => form.append(key,value ?? ""));
+    const response = await fetch("https://api.selooslino.ru/" + endpoint, { method:"POST", body:form });
+    return response.json();
+  };
+  const render = () => {
+    $("oslino-messages").innerHTML = messages.map(item => {
+      const text = item.text || "";
+      const reply = item.replyTo && item.replyTo !== "0" ? item.replyTo : "";
+      return '<article class="oslino-message" data-id="' + escapeHtml(item.id) + '">' +
+        (reply ? '<div class="oslino-message-reply"><i class="fa fa-reply"></i> ' + escapeHtml(reply) + '</div>' : '') +
+        '<div class="oslino-message-author">' + escapeHtml(item.name || "Пользователь") + '</div>' +
+        '<div class="oslino-message-text">' + escapeHtml(text) + '</div>' +
+        '<div class="oslino-message-meta">' + escapeHtml(item.date || "") + '</div></article>';
+    }).join("") || '<div class="message">Сообщений пока нет.</div>';
+    $("oslino-messages").querySelectorAll(".oslino-message").forEach(node => node.addEventListener("click", () => {
+      const item = messages.find(message => String(message.id) === node.dataset.id);
+      if (!item) return;
+      replyTo = String(item.id);
+      $("oslino-reply-text").textContent = "Ответ на: " + (item.text || "");
+      $("oslino-reply-preview").hidden = false;
+      $("oslino-message-input").focus();
+    }));
+  };
+  const loadChat = async () => {
+    if (loading || !token) return;
+    loading = true;
+    try {
+      const json = await request("getChat.php", { token });
+      if (json.result === "failure") {
+        if (json.error === "wrong_token") { logoutInvalid(); return; }
+        throw new Error(json.error || "Не удалось загрузить чат.");
+      }
+      let next = [];
+      if (json.result === "success" && Array.isArray(json.messages)) {
+        next = json.messages.slice();
+        next.pop();
+      } else if (json.result !== "empty") {
+        throw new Error("Не удалось загрузить чат.");
+      }
+      const nextSnapshot = JSON.stringify(next);
+      if (nextSnapshot !== snapshot) {
+        const nearBottom = $("oslino-messages").scrollHeight - $("oslino-messages").scrollTop - $("oslino-messages").clientHeight < 120;
+        messages = next;
+        snapshot = nextSnapshot;
+        render();
+        if (nearBottom) $("oslino-messages").scrollTop = $("oslino-messages").scrollHeight;
+      }
+      $("oslino-loading").hidden = true;
+      $("oslino-messages").hidden = false;
+      if (!hasLoadedOnce) {
+        hasLoadedOnce = true;
+        requestAnimationFrame(() => {
+          $("oslino-messages").scrollTop = $("oslino-messages").scrollHeight;
+        });
+      }
+      $("oslino-status").textContent = "";
+    } catch (error) {
+      $("oslino-status").textContent = "Проблемы с интернетом";
+    } finally {
+      loading = false;
+    }
+  };
+  $("oslino-message-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const text = $("oslino-message-input").value.trim();
+    if (!text || sending) return;
+    sending = true;
+    const button = $("oslino-message-form").querySelector("button");
+    button.disabled = true;
+    $("oslino-status").textContent = "Отправка...";
+    const previousReply = replyTo;
+    const formText = text;
+    const preview = { id:"pending-" + Date.now(), name:"Отправляю сообщение...", avatar:"", date:"", text, replyTo: previousReply === "0" ? "0" : (messages.find(item => String(item.id) === previousReply)?.text || "") };
+    messages.push(preview);
+    render();
+    $("oslino-messages").scrollTop = $("oslino-messages").scrollHeight;
+    $("oslino-message-input").value = "";
+    replyTo = "0";
+    $("oslino-reply-preview").hidden = true;
+    try {
+      const json = await request("sendMessage.php", { token, text:formText, replyTo:previousReply });
+      if (json.result === "failure") {
+        if (json.error === "wrong_token") { logoutInvalid(); return; }
+        throw new Error(json.error || "Не удалось отправить сообщение.");
+      }
+      if (json.result !== "success") throw new Error("Не удалось отправить сообщение.");
+      snapshot = "";
+      await loadChat();
+      $("oslino-status").textContent = "";
+    } catch (error) {
+      messages = messages.filter(item => item.id !== preview.id);
+      $("oslino-message-input").value = formText;
+      replyTo = previousReply;
+      if (replyTo !== "0") {
+        $("oslino-reply-text").textContent = "Ответ на: " + (messages.find(item => String(item.id) === replyTo)?.text || "");
+        $("oslino-reply-preview").hidden = false;
+      }
+      render();
+      $("oslino-status").textContent = "Проблемы с интернетом";
+    } finally {
+      sending = false;
+      button.disabled = false;
+    }
+  });
+  $("oslino-cancel-reply").addEventListener("click", () => { replyTo = "0"; $("oslino-reply-preview").hidden = true; });
+  if (!token || localStorage.getItem("seloOslinoLoggedIn") !== "true") { location.href = "oslino-login.html"; return; }
+  const viewport = window.visualViewport;
+  const updateViewport = () => {
+    const current = window.visualViewport;
+    document.documentElement.style.setProperty("--oslino-vh", (current ? current.height : window.innerHeight) + "px");
+    document.documentElement.style.setProperty("--oslino-vv-top", (current ? current.offsetTop : 0) + "px");
+  };
+  updateViewport();
+  if (viewport) { viewport.addEventListener("resize", updateViewport); viewport.addEventListener("scroll", updateViewport); }
+  loadChat();
+  const timer = setInterval(loadChat, 2000);
+  window.addEventListener("beforeunload", () => { clearInterval(timer); if (viewport) { viewport.removeEventListener("resize",updateViewport); viewport.removeEventListener("scroll",updateViewport); } });
+})();
+</script>
+</body>
+</html>

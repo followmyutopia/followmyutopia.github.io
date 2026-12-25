@@ -98,7 +98,7 @@ const getUserData = async (id) => {
       location.href = "feed.html";
     } catch (error) {
       console.error("postWall:", error);
-      $("post-error").textContent = error.message || "Проблемы с интернетом.";
+      $("post-error").textContent = "Проблемы с интернетом";
     } finally {
       sending = false;
       $("publish-post").disabled = false;

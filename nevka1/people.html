@@ -30,7 +30,7 @@ const getUserData = async (id) => {
 <div id="people-list" class="people-list" hidden></div>
 </main>
 <div id="footer">
-<a href="feed.html" class="tab"><i class="fa fa-home"></i><span>Лента</span></a>
+<a href="feed.html" class="tab"><i class="fa fa-newspaper-o"></i><span>Лента</span></a>
 <a href="people.html" class="tab active"><i class="fa fa-users"></i><span>Люди</span></a>
 <a href="messages.html" class="tab"><i class="fa fa-comments"></i><span>Сообщения</span></a>
 <a href="profile.html" class="tab"><i class="fa fa-user"></i><span>Профиль</span></a>
@@ -59,7 +59,7 @@ const getUserData = async (id) => {
      render();
    } catch (error) {
      console.error("getPeople:", error);
-     if (initial || !$("people-list").children.length) $("people-list").innerHTML = '<div class="message error">' + esc(error.message || "Проблемы с соединением.") + '</div>';
+     if (initial || !$("people-list").children.length) $("people-list").innerHTML = '<div class="message error">' + esc("Проблемы с интернетом") + '</div>';
    } finally {
      state.loading = false;
      $("people-loading").hidden = true;

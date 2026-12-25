@@ -88,7 +88,7 @@ form.addEventListener("submit", async event=>{
      if(loginJson.result==="success"){localStorage.setItem("token",loginJson.token);localStorage.setItem("loggedUser",loginJson.userId);location.replace("profile.html");}
      else{status.textContent="Аккаунт создан. Вернитесь ко входу и войдите с новым паролем.";setBusy(false,"Зарегистрироваться");}
    }else{status.textContent="Неожиданный ответ сервера.";setBusy(false,"Зарегистрироваться");}
- }catch(error){status.textContent="Проблемы с соединением. Если аккаунт уже создан, попробуйте войти.";setBusy(false,"Зарегистрироваться");}
+ }catch(error){status.textContent="Проблемы с интернетом. Если аккаунт уже создан, попробуйте войти.";setBusy(false,"Зарегистрироваться");}
 });
 </script>
 </body></html>

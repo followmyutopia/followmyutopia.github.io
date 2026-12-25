@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover">
+<meta charset="utf-8">
+<title>Село Ослино — вход</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+</head>
+<body class="oslino-theme">
+<header id="header">
+<button class="messages-back" type="button" onclick="location.href='messages.html'" aria-label="Назад"><i class="fa fa-chevron-left"></i></button>
+<span>Село Ослино</span>
+</header>
+<main class="oslino-auth-shell">
+<section class="oslino-auth-card">
+<h1>Село Ослино</h1>
+<p id="oslino-info" class="oslino-info">В этом приложении Вы можете общаться в общем чате села Ослино. Для этого выполните вход с Вашей учётной записью с сайта selooslino.ru.</p>
+<form id="oslino-login-form">
+<label class="oslino-field" for="oslino-login">Логин:</label>
+<input class="oslino-input" id="oslino-login" name="login" autocomplete="username" required>
+<label class="oslino-field" for="oslino-password">Пароль:</label>
+<input class="oslino-input" id="oslino-password" name="password" type="password" autocomplete="current-password" required>
+<button class="oslino-submit" id="oslino-submit" type="submit">Войти</button>
+<p id="oslino-error" class="oslino-error" role="status"></p>
+</form>
+<button id="oslino-logout" class="oslino-logout" type="button" hidden>Выйти из села Ослино</button>
+</section>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const initialInfo = "В этом приложении Вы можете общаться в общем чате села Ослино. Для этого выполните вход с Вашей учётной записью с сайта selooslino.ru.";
+  const showLoggedIn = username => {
+    $("oslino-info").textContent = "Вы успешно вошли в село Ослино как: " + username + ". Вы можете закрыть это окно, чат будет доступен в списке сообщений.";
+    $("oslino-info").classList.add("oslino-success");
+    $("oslino-login-form").hidden = true;
+    $("oslino-logout").hidden = false;
+  };
+  const clearSession = () => {
+    localStorage.removeItem("seloOslinoToken");
+    localStorage.removeItem("seloOslinoUsername");
+    localStorage.removeItem("seloOslinoLoggedIn");
+    $("oslino-info").textContent = initialInfo;
+    $("oslino-info").classList.remove("oslino-success");
+    $("oslino-login-form").hidden = false;
+    $("oslino-login").value = "";
+    $("oslino-password").value = "";
+    $("oslino-error").textContent = "";
+    $("oslino-logout").hidden = true;
+  };
+  const storedToken = localStorage.getItem("seloOslinoToken");
+  const storedUsername = localStorage.getItem("seloOslinoUsername");
+  if (storedToken && storedUsername) {
+    localStorage.setItem("seloOslinoLoggedIn", "true");
+    showLoggedIn(storedUsername);
+  } else {
+    clearSession();
+  }
+  $("oslino-login-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const login = $("oslino-login").value.trim();
+    const password = $("oslino-password").value;
+    if (!login || !password) return;
+    const button = $("oslino-submit");
+    button.disabled = true;
+    button.textContent = "Вход...";
+    $("oslino-error").textContent = "";
+    const form = new FormData();
+    form.append("login", login);
+    form.append("password", password);
+    try {
+      const response = await fetch("https://api.selooslino.ru/login.php", { method: "POST", body: form });
+      const json = await response.json();
+      if (json.result === "failure") {
+        $("oslino-error").textContent = json.error || "Не удалось выполнить вход.";
+      } else if (json.result === "success" && json.token) {
+        const username = String(json.username || json.login || login);
+        localStorage.setItem("seloOslinoToken", json.token);
+        localStorage.setItem("seloOslinoUsername", username);
+        localStorage.setItem("seloOslinoLoggedIn", "true");
+        showLoggedIn(username);
+      } else {
+        $("oslino-error").textContent = "Сервер вернул неожиданный ответ.";
+      }
+    } catch (error) {
+      $("oslino-error").textContent = "Проблемы с интернетом";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Войти";
+    }
+  });
+  $("oslino-logout").addEventListener("click", clearSession);
+})();
+</script>
+</body>
+</html>

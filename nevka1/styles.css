@@ -334,7 +334,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 
 .messages-content { display: flex; flex-direction: column; height: calc(100dvh - 188px); min-height: 240px; padding: 0; overflow: hidden; }
-.messages-back { position: absolute; left: 10px; border: 0; background: transparent; padding: 8px 12px; font-size: 19px; }
+.messages-back { position: absolute; left: 12px; top: 9px; width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; background: rgba(255,255,255,.04); color: inherit; font-size: 20px; }
 .messages-refresh { position: absolute; right: 14px; font-size: 9px; color: #58c98a; }
 .messages-refresh.refresh-error { color: #ff8d75; }
 .chats-list { width: 100%; overflow-y: auto; }
@@ -358,7 +358,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 .bubble-image { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; }
 .bubble-meta { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 4px 10px 5px; color: lightslategray; font-size: 12px; }
 .bubble-meta .fa { font-size: 12px; }
-.reply-preview { display: flex; align-items: center; gap: 10px; padding: 8px 12px 2px; color: lightslategray; }
+.reply-preview { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: lightslategray; }
 .reply-preview span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reply-preview button { border: 0; background: transparent; padding: 5px; }
 .composer-status { min-height: 0; padding: 0 12px; text-align: center; color: lightslategray; font-size: 12px; }
@@ -786,3 +786,34 @@ body.chat-open .composer-dock { position: fixed; z-index: 8; left: 0; right: 0; 
 .login-footnote + .login-footnote {
     margin-top: 4px;
 }
+
+
+/* Selo Oslino integration */
+.oslino-header-icon { width: 25px; height: 25px; object-fit: contain; }
+.oslino-avatar { width: 62px; height: 62px; flex: 0 0 62px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 22px; background: #3f1807; }
+.oslino-avatar img { display: block; width: 100%; height: 100%; padding: 6px; object-fit: contain; }
+.oslino-theme { min-height: 100dvh; background: #3f1807; }
+.oslino-theme #header, .oslino-theme .composer-dock { background: rgba(43,16,5,.94); }
+.oslino-theme #content { margin: 60px 0 0; padding: 0; }
+.oslino-auth-shell { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: max(78px,calc(env(safe-area-inset-top) + 70px)) 5% max(28px,env(safe-area-inset-bottom)); }
+.oslino-auth-card { width: 100%; max-width: 460px; padding: 26px 22px; border: 1px solid rgba(255,255,255,.18); border-radius: 26px; background: rgba(28,11,4,.72); box-shadow: 0 22px 65px rgba(0,0,0,.24); }
+.oslino-auth-card h1 { margin: 0 0 18px; text-align: center; font-size: 27px; }
+.oslino-info { color: rgba(255,244,235,.84); line-height: 1.55; font-size: 15px; margin: 0 0 22px; }
+.oslino-field { display: block; margin: 14px 0 7px; font-size: 15px; color: rgba(255,244,235,.8); }
+.oslino-input { width: 100%; min-height: 46px; border: 1px solid rgba(255,255,255,.25); border-radius: 22px; padding: 11px 15px; background: rgba(255,255,255,.08); color: white; font: inherit; }
+.oslino-submit, .oslino-logout { width: 100%; min-height: 48px; margin-top: 18px; border-radius: 24px; background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.28); font: inherit; }
+.oslino-error { min-height: 20px; margin: 12px 0 0; color: #ffb39e; font-size: 14px; text-align: center; overflow-wrap: anywhere; }
+.oslino-success { color: #d9f0d4; }
+.oslino-messages { display: flex; flex-direction: column; gap: 8px; width: 100%; height: calc(100dvh - 60px); overflow-y: auto; padding: 12px 3% 18px; }
+.oslino-message { width: 100%; flex: 0 0 auto; padding: 10px 12px; border: 1px solid rgba(255,255,255,.15); border-radius: 15px; background: rgba(0,0,0,.18); overflow-wrap: anywhere; }
+.oslino-message-author { font-size: 14px; font-weight: 650; color: #f0b995; margin-bottom: 5px; }
+.oslino-message-text { font-size: 16px; line-height: 1.4; white-space: pre-wrap; }
+.oslino-message-reply { margin: 0 0 7px; padding: 5px 8px; border-left: 3px solid rgba(255,210,180,.45); color: rgba(255,235,220,.65); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oslino-message-meta { display: flex; justify-content: flex-end; margin-top: 7px; color: rgba(255,235,220,.5); font-size: 11px; }
+.oslino-composer-dock { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(100dvh - var(--oslino-vh,100dvh) - var(--oslino-vv-top,0px)); padding: 8px 3% max(10px,env(safe-area-inset-bottom)); background: rgba(43,16,5,.96); border-top: 1px solid rgba(255,255,255,.12); }
+.oslino-reply-preview { display: flex; align-items: center; gap: 8px; padding: 2px 5px 8px; color: rgba(255,235,220,.65); font-size: 13px; }
+.oslino-reply-preview span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oslino-reply-preview button { border: 0; background: transparent; padding: 4px; }
+.oslino-composer { display: flex; align-items: center; gap: 9px; }
+.oslino-composer input { flex: 1; min-width: 0; min-height: 42px; border-radius: 22px; padding: 10px 14px; background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.22); }
+.oslino-composer button { width: 44px; height: 44px; flex: 0 0 44px; padding: 0; border: 0; background: transparent; font-size: 23px; }

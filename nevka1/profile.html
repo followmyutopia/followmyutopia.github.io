@@ -62,7 +62,7 @@ const getUserData = async (id) => {
     </main>
 
     <div id="footer">
-        <a href="feed.html" class="tab"><i class="fa fa-home"></i><span>Лента</span></a>
+        <a href="feed.html" class="tab"><i class="fa fa-newspaper-o"></i><span>Лента</span></a>
         <a href="people.html" class="tab"><i class="fa fa-users"></i><span>Люди</span></a>
         <a href="messages.html" class="tab"><i class="fa fa-comments"></i><span>Сообщения</span></a>
         <a href="profile.html" class="tab active"><i class="fa fa-user"></i><span>Профиль</span></a>
@@ -168,7 +168,7 @@ const getUserData = async (id) => {
             } catch (error) {
                 console.error("Profile loading error:", error);
                 byId("profile-loading").hidden = true;
-                byId("profile-error").textContent = error.message || "Проблемы с интернетом";
+                byId("profile-error").textContent = "Проблемы с интернетом";
                 byId("profile-error").hidden = false;
             }
         };
@@ -367,7 +367,7 @@ const getUserData = async (id) => {
                 }
             } catch (error) {
                 console.error("Post creation error:", error);
-                byId("post-error").textContent = "Проблемы с интернетом.";
+                byId("post-error").textContent = "Проблемы с интернетом";
             } finally {
                 button.disabled = false;
                 button.textContent = "Опубликовать";

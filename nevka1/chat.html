@@ -135,7 +135,7 @@ const scrollMessagesToBottom = () => {
             }
         } catch (error) {
             console.error("getMessages:", error);
-            if (initial) byId("conversation-loading").textContent = error.message || "Проблемы с соединением.";
+            if (initial) byId("conversation-loading").textContent = "Проблемы с интернетом";
         } finally {
             state.messagesLoading = false;
             state.firstMessagesLoad = false;
@@ -201,7 +201,7 @@ const sendMessage = async (event) => {
             await loadMessages(false);
             byId("messages-list").scrollTop = byId("messages-list").scrollHeight;
         } catch (error) {
-            byId("composer-status").textContent = error.message || "Проблемы с соединением.";
+            byId("composer-status").textContent = "Проблемы с интернетом";
         } finally {
             state.sending = false;
             button.disabled = false;

@@ -14,7 +14,7 @@ const getUserData = async (id) => {
   return await response.json();
 };
 </script></head>
-<body><div id="header">Сообщения</div><main id="content" class="messages-content"><div id="messages-loading" class="message">Загрузка...</div><div id="chats-list" class="chats-list" hidden></div></main>
+<body><div id="header"><span>Сообщения</span><button class="header-icon-button" id="oslino-open" type="button" aria-label="Чат села Ослино" title="Чат села Ослино"><img class="oslino-header-icon" src="oslino.png" alt=""></button></div><main id="content" class="messages-content"><div id="messages-loading" class="message">Загрузка...</div><div id="chats-list" class="chats-list" hidden></div></main>
 <div id="footer"><a href="feed.html" class="tab"><i class="fa fa-home"></i><span>Лента</span></a><a href="people.html" class="tab"><i class="fa fa-users"></i><span>Люди</span></a><a href="messages.html" class="tab active"><i class="fa fa-comments"></i><span>Сообщения</span></a><a href="profile.html" class="tab"><i class="fa fa-user"></i><span>Профиль</span></a></div>
 <script>(()=>{const byId=id=>document.getElementById(id);const CHAT_KEY = "fugnip-daspYq-9bejca";
     const V_SEG = [[0x20, 0xd7ff], [0xe000, 0x10ffff]];
@@ -67,11 +67,14 @@ const normalizeChats = (json) => {
 
 const renderChats = () => {
         const list = byId("chats-list");
+        const seloLoggedIn = localStorage.getItem("seloOslinoLoggedIn") === "true" && !!localStorage.getItem("seloOslinoToken");
+        const seloRow = seloLoggedIn ? '<button class="chat-row oslino-chat-row" type="button" id="open-oslino-chat"><span class="oslino-avatar"><img src="oslino.png" alt=""></span><span class="chat-main"><span class="chat-heading"><strong>Общий чат села Ослино</strong></span><span class="chat-last"><span id="oslino-last-message">Загрузка...</span></span></span></button>' : "";
         if (!state.chats.length) {
-            list.innerHTML = '<div class="message">Чатов нет. Перейдите в раздел «Люди» для выбора собеседника.</div>';
+            list.innerHTML = seloRow + '<div class="message">Чатов нет. Перейдите в раздел «Люди» для выбора собеседника.</div>';
+            if (seloLoggedIn) byId("open-oslino-chat").addEventListener("click", () => location.href = "oslino-chat.html");
             return;
         }
-        list.innerHTML = state.chats.map((chat) => {
+        list.innerHTML = seloRow + state.chats.map((chat) => {
             const name = [chat.firstname, chat.lastname].filter(Boolean).join(" ");
             const online = chat.online === "online";
             const lastText = chat.lastText || "(изображение)";
@@ -85,9 +88,35 @@ const renderChats = () => {
                 (unread ? '<i class="fa fa-circle unread-dot ' + (chat.lastTextAuthor == loggedUser ? "sent-unread" : "") + '"></i>' : '') +
                 '</span></span></button>';
         }).join("");
-        list.querySelectorAll(".chat-row").forEach((row) => row.addEventListener("click", () => {
+        const seloChatButton = byId("open-oslino-chat"); if (seloChatButton) seloChatButton.addEventListener("click", () => location.href = "oslino-chat.html");
+        list.querySelectorAll(".chat-row:not(.oslino-chat-row)").forEach((row) => row.addEventListener("click", () => {
             window.location.href = "chat.html?id=" + encodeURIComponent(row.dataset.chatId) + "&name=" + encodeURIComponent(row.dataset.chatName);
         }));
+    };
+
+const loadOslinoPreview = async () => {
+        if (localStorage.getItem("seloOslinoLoggedIn") !== "true") return;
+        const preview = byId("oslino-last-message");
+        if (!preview) return;
+        try {
+            const form = new FormData();
+            form.append("token", localStorage.getItem("seloOslinoToken") || "");
+            const response = await fetch("https://api.selooslino.ru/getChat.php", { method: "POST", body: form });
+            const json = await response.json();
+            if (json.result === "failure" || json.result === "empty") {
+                preview.textContent = json.result === "empty" ? "Сообщений пока нет" : "Не удалось загрузить сообщения";
+                return;
+            }
+            if (json.result !== "success" || !Array.isArray(json.messages)) return;
+            const items = json.messages.slice();
+            items.pop();
+            const last = items[items.length - 1];
+            preview.innerHTML = last
+                ? escapeHtml(last.name || "Пользователь") + ": " + escapeHtml(last.text || "")
+                : "Сообщений пока нет";
+        } catch (error) {
+            preview.textContent = "Не удалось загрузить сообщения";
+        }
     };
 
 const loadChats = async (initial = false) => {
@@ -107,12 +136,18 @@ const loadChats = async (initial = false) => {
         } catch (error) {
             console.error("getChats:", error);
             if (initial && !state.chats.length) byId("chats-list").innerHTML =
-                '<div class="message error">' + escapeHtml(error.message || "Проблемы с соединением.") + '</div>';
+                '<div class="message error">' + escapeHtml("Проблемы с интернетом") + '</div>';
         } finally {
             state.chatsLoading = false;
             byId("messages-loading").hidden = true;
             byId("chats-list").hidden = false;
+            loadOslinoPreview();
         }
     };
 
-if(!token){location.href="index.html";return;}loadChats(true);const timer=setInterval(()=>loadChats(false),5000);window.addEventListener("beforeunload",()=>clearInterval(timer));})();</script></body></html>
+byId("oslino-open").addEventListener("click",()=>location.href="oslino-login.html");
+if(!token){location.href="index.html";return;}
+loadChats(true);
+loadOslinoPreview();
+const timer=setInterval(()=>{loadChats(false);loadOslinoPreview();},5000);
+window.addEventListener("beforeunload",()=>clearInterval(timer));})();</script></body></html>
